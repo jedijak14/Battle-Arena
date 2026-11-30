@@ -2,7 +2,7 @@
 import type { CharDef, Move } from './types';
 import { buildNormals, defaultThrows, H } from './moves';
 import { RIGS } from './rigdefs';
-import { clamp, rnd } from './util';
+import { clamp, rnd, TAU } from './util';
 import type { Fighter } from './fighter';
 import type { Game, SpawnOpts } from './game';
 
@@ -587,5 +587,43 @@ const TALON: CharDef = {
   },
 };
 
+// ============================================================ SKYFORGE SURGE (universal super)
+// A Final-Smash-style nova themed by each fighter's element. Triggered with Shield+Special
+// when the surge meter is full; the meter builds from damage dealt and taken.
+function surgeNova(f: Fighter, g: Game) {
+  const col = f.char.rig.pal.glow, col2 = f.char.color;
+  g.flash('#ffffff', 0.5); g.shake(16); g.zoomPunch = 0.12;
+  g.say('SURGE!', 70);
+  g.snd('explode', 1); g.snd('thunder', 0.7);
+  g.ring(f.x, f.y - 40, '#ffffff', 180, 22);
+  g.ring(f.x, f.y - 40, col, 280, 30);
+  g.ring(f.x, f.y - 40, col2, 360, 38);
+  g.burst(f.x, f.y - 40, col, 46, 12, 7, 40);
+  g.burst(f.x, f.y - 40, '#ffffff', 22, 9, 5, 30);
+  const R = 260;
+  for (const v of g.fighters) {
+    if (v === f || !v.alive) continue;
+    if (Math.hypot(v.x - f.x, (v.y - 40) - (f.y - 40)) > R) continue;
+    const dir = (v.x >= f.x ? 1 : -1) as 1 | -1;
+    g.hit(f, v, { dmg: 26, bkb: 11, ks: 1.05, ang: 45, stop: 8, fx: f.char.fx, dir, x: v.x, y: v.y - 40, kind: 'move', force: true });
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU;
+    g.spawn(f, { kind: 'orb', dx: 0, dy: -40, vx: Math.cos(a) * 7, vy: Math.sin(a) * 7, r: 13, life: 46, dmg: 7, bkb: 5, ks: 0.6, ang: 40, pierce: true, reflectable: false, solidDie: false, col, col2 });
+  }
+}
+function makeSurge(c: CharDef): Move {
+  return {
+    name: 'Skyforge Surge', startup: 18, active: 30, recovery: 26, pose: 'castUp', hits: [],
+    invuln: [0, 50], armor: 999, armorFrames: [0, 50], gravMul: 0.3, airCtrl: 0.4, sfx: 'charge', trailCol: c.rig.pal.glow,
+    ev: [{ at: 18, fn: (f, g) => surgeNova(f, g) }],
+    tick: (f, g, mf) => {
+      if (mf < 18) { if (mf % 2 === 0) { g.burst(f.x + rnd(-20, 20), f.y - rnd(0, 70), c.rig.pal.glow, 2, 3, 4, 16, true); g.pullFx(f.x, f.y - 40, 60, c.rig.pal.glow); } }
+      else if (mf < 48 && mf % 3 === 0) g.spark(f.x, f.y - 40, c.rig.pal.glow, undefined, 4, 8);
+    },
+  };
+}
+
 export const ROSTER: CharDef[] = [SOL, BRANNOC, ZEPHYRA, ORIN, GORRUM, THISTLE, JINX, DYNAMO, MORROW, CINDER, FROST, VEX, PIPER, TALON];
+for (const c of ROSTER) c.moves.surge = makeSurge(c);
 export { foes };

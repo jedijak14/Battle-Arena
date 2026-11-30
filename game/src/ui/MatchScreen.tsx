@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Game } from '../engine/game';
+import { ROSTER } from '../engine/characters';
 import { renderGame } from '../engine/render';
 import { input } from '../engine/input';
 import { audio } from '../engine/audio';
@@ -95,7 +96,10 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart, netRole }: Props) {
         if (netRole === 'host') { frame++; if (frame % 2 === 0) online.pushSnapshot(game); }
       }
       const at = game.announce.text;
-      if (at && at !== lastAnn.current) { lastAnn.current = at; announcer.announce(at); }
+      if (at && at !== lastAnn.current) {
+        lastAnn.current = at; announcer.announce(at);
+        if (at === 'SURGE!') { const sf = game.fighters.find((f) => f.moveKey === 'surge' && f.state === 'attack'); if (sf) announcer.char(ROSTER.indexOf(sf.char), 0.5); }
+      }
       fpsN++; if (now - fpsT > 500) { fps = Math.round((fpsN * 1000) / (now - fpsT)); fpsN = 0; fpsT = now; }
       const dpr = canvas.width / (wrap.current?.clientWidth || canvas.width);
       renderGame(ctx, game, canvas.width, canvas.height, dpr, getSettings().showFps ? fps : 0);
@@ -156,6 +160,7 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart, netRole }: Props) {
                   <Slider label="Music" value={st.music} onChange={(v) => updateSettings({ music: v })} />
                   <Slider label="SFX" value={st.sfx} onChange={(v) => { updateSettings({ sfx: v }); audio.sfx('hit1'); }} />
                   <button className="btn btn-ghost mt-2 w-full !py-1.5 text-xs" onClick={() => updateSettings({ showFps: !st.showFps })}>FPS counter: {st.showFps ? 'ON' : 'OFF'}</button>
+                  <p className="mt-2 text-[11px] leading-snug text-amber-200/90">⚡ <b>Skyforge Surge:</b> fill the meter with damage, then press <b>Shield + Special</b> to unleash a super.</p>
                 </div>
                 <button data-back className="btn btn-red" onClick={() => { audio.sfx('back'); onQuit(); }}><XIcon size={18} /> {netRole ? 'Leave match' : 'Quit to Menu'}</button>
               </div>

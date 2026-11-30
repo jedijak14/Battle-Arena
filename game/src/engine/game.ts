@@ -30,7 +30,7 @@ export class Game {
   fighters: Fighter[] = []; projs: Projectile[] = []; particles: Particle[] = [];
   ais: (AI | null)[] = []; controllers: (() => Controls)[] = [];
   time = 0; freezeMax = 0; slowT = 0; slowTog = false; shakeAmt = 0; flashCol = '#fff'; flashA = 0; zoomPunch = 0;
-  countdown = 0; over = false; endT = 0; winner = -1; paused = false;
+  countdown = 0; over = false; endT = 0; winner = -1; paused = false; suddenDeath = false;
   announce = { text: '', t: 0 };
   cam = { x: 0, y: -120, zoom: 0.8 };
   q = 2; pid = 0; hzHit: Record<string, number> = {};
@@ -44,7 +44,7 @@ export class Game {
     const active = cfg.slots.map((s, i) => ({ s, i })).filter((o) => o.s.kind !== 'off');
     active.forEach((o, n) => {
       const f = new Fighter(n, ROSTER[o.s.char], o.s.name);
-      f.color = PLAYER_COLORS[o.i]; f.stocks = cfg.mode === 'time' || cfg.mode === 'training' ? 99 : cfg.stocks; f.cpu = o.s.kind === 'cpu'; f.level = o.s.level;
+      f.color = PLAYER_COLORS[o.i]; f.stocks = cfg.mode === 'time' || cfg.mode === 'training' ? 99 : cfg.stocks; f.cpu = o.s.kind === 'cpu'; f.level = o.s.level; f.costume = o.s.costume ?? 0;
       const sp = this.stage.spawns[n % this.stage.spawns.length];
       const side = active.length === 2 ? (n === 0 ? -1 : 1) : (n % 2 === 0 ? -1 : 1);
       f.reset(Math.abs(sp.x) * side * (active.length <= 2 ? 1 : 1) + (active.length > 2 ? (n < 2 ? 0 : side * -40) : 0), sp.y, (-side) as 1 | -1);
@@ -55,7 +55,7 @@ export class Game {
     });
     this.timeLimit = cfg.mode === 'time' ? cfg.minutes * 3600 : 0;
     this.countdown = cfg.mode === 'training' ? 0 : 150;
-    if (cfg.mode === 'training') for (const f of this.fighters) if (f.cpu) this.ais[f.idx] = new AI(0);
+    if (cfg.mode === 'training') for (const f of this.fighters) { if (f.cpu) this.ais[f.idx] = new AI(0); f.surge = 100; }
     this.say(cfg.mode === 'training' ? 'TRAINING' : 'READY', 70);
     this.cam.x = 0; this.cam.y = -120;
   }
@@ -200,7 +200,7 @@ export class Game {
   /** Apply a hit. Returns true if it connected. */
   hit(att: Fighter | null, v: Fighter, s: HitSpec): boolean {
     if (!s.force && !v.hittable()) return false;
-    if (v.isCountering()) {
+    if (v.isCountering() && !s.force) {
       v.triggerCounter(this, att); v.hitstop = 10; if (att) att.hitstop = 14;
       this.ring(s.x, s.y, '#ffffff', 70, 14); this.star(s.x, s.y, '#fff', 40); this.snd('parry'); this.shake(3); return true;
     }
@@ -219,7 +219,8 @@ export class Game {
     const armor = v.armorThreshold();
     const raw = s.dmg;
     v.percent += raw; v.flash = 4; v.lastHitBy = att ? att.idx : -1; v.lastHitT = this.time;
-    if (att) { att.dmgDealt += raw; if (s.heal) att.percent = Math.max(0, att.percent - raw * s.heal); }
+    v.surge = Math.min(100, v.surge + raw * 0.45); // taking damage builds the super (comeback)
+    if (att) { att.dmgDealt += raw; att.surge = Math.min(100, att.surge + raw * 0.9); if (s.heal) att.percent = Math.max(0, att.percent - raw * s.heal); }
     if (s.heal && att && att.alive) this.burst(att.x, att.y - 40, '#8aff9a', 2, 2, 3, 18, true);
     v.comboHits++; v.comboDmg += raw; v.comboT = 80;
     if (this.cfg.mode === 'training' && !v.cpu === false) { this.training.lastDmg = raw; this.training.lastMove = att?.lastMoveName ?? 'Hazard'; }
@@ -265,6 +266,7 @@ export class Game {
   hurtDirect(att: Fighter, v: Fighter, dmg: number, bkb: number, ks: number, ang: number, snd: string, launch = false) {
     if (!launch) {
       v.percent += dmg; att.dmgDealt += dmg; v.flash = 4; v.lastHitBy = att.idx; v.lastHitT = this.time;
+      v.surge = Math.min(100, v.surge + dmg * 0.45); att.surge = Math.min(100, att.surge + dmg * 0.9);
       this.spark(v.x, v.y - 40, '#fff', undefined, 4, 4); this.snd(snd, 0.6); v.sx = 1.12; v.sy = 0.9; this.training.lastDmg = dmg; this.training.lastMove = 'Pummel'; return;
     }
     this.hit(att, v, { dmg, bkb, ks, ang, stop: 4, fx: att.char.fx, dir: att.facing, x: v.x, y: v.y - 40, kind: 'throw', force: true });
@@ -331,7 +333,7 @@ export class Game {
     for (const f of this.fighters) {
       if (f.alive && f.state !== 'dead' && (f.x < b.l || f.x > b.r || f.y < b.t || f.y > b.b)) this.ko(f);
       if (!f.alive && f.state === 'dead' && f.respT <= 0 && !this.over) {
-        if (this.cfg.mode !== 'stock' || f.stocks > 0) f.startRespawn(this);
+        if ((this.cfg.mode !== 'stock' && !this.suddenDeath) || f.stocks > 0) f.startRespawn(this);
       }
     }
   }
@@ -339,7 +341,7 @@ export class Game {
     const b = this.stage.blast;
     const ex = clamp(f.x, b.l, b.r), ey = clamp(f.y, b.t, b.b);
     f.alive = false; f.state = 'dead'; f.respT = 80; f.falls++; f.releaseGrabs(); f.releaseLedge(); f.move = null;
-    if (this.cfg.mode === 'stock') f.stocks--;
+    if (this.cfg.mode === 'stock' || this.suddenDeath) f.stocks--;
     const credited = f.lastHitBy >= 0 && this.time - f.lastHitT < 360 ? this.fighters[f.lastHitBy] : null;
     if (credited && credited !== f) credited.kos++;
     const angle = Math.atan2(f.y - ey + 0.001, f.x - ex + 0.001);
@@ -359,12 +361,13 @@ export class Game {
     if (cfg.mode === 'training') return;
     if (!this.over) {
       let end = false;
-      if (cfg.mode === 'stock') end = this.fighters.filter((f) => f.stocks > 0).length <= 1;
+      if (cfg.mode === 'stock' || this.suddenDeath) end = this.fighters.filter((f) => f.stocks > 0).length <= 1;
       else if (this.time - 150 >= this.timeLimit) end = true;
       if (end) {
-        this.over = true; this.endT = 0;
-        const w = this.computeWinner(); this.winner = w;
-        this.say(cfg.mode === 'time' && this.time - 150 >= this.timeLimit ? 'TIME!' : 'GAME!', 120); this.snd('win'); this.slowT = 40;
+        const w = this.computeWinner();
+        if (w === -1 && !this.suddenDeath) { this.enterSuddenDeath(); return; } // tie → sudden death, not a draw
+        this.over = true; this.endT = 0; this.winner = w;
+        this.say(cfg.mode === 'time' && !this.suddenDeath && this.time - 150 >= this.timeLimit ? 'TIME!' : 'GAME!', 120); this.snd('win'); this.slowT = 40;
         for (const f of this.fighters) f.releaseGrabs();
       }
     } else {
@@ -386,10 +389,22 @@ export class Game {
       if (this.endT > 300 && !this.ended) { this.ended = true; this.onEnd?.(this.results()); }
     }
   }
+  private enterSuddenDeath() {
+    this.suddenDeath = true; this.over = false; this.endT = 0; this.winner = -1;
+    this.projs = []; this.particles = []; this.hzHit = {};
+    const sp = this.stage.spawns;
+    this.fighters.forEach((f, i) => {
+      const s = sp[i % sp.length];
+      f.reset(Math.abs(s.x) * (i % 2 ? 1 : -1), s.y, (i % 2 ? -1 : 1) as 1 | -1);
+      f.state = 'idle'; f.grounded = true; f.ground = { solid: this.stage.solids[0] };
+      f.stocks = 1; f.percent = 300; f.surge = 0; f.invuln = 90;
+    });
+    this.say('SUDDEN DEATH', 130); this.snd('thunder'); this.snd('ko', 0.7); this.flash('#ff3a3a', 0.4); this.shake(10);
+  }
   private computeWinner() {
     const fs = this.fighters; let best = -1, bs = -1e9, tie = false;
     for (const f of fs) {
-      const score = this.cfg.mode === 'stock' ? f.stocks * 1000 - f.percent : (f.kos - f.falls) * 1000 - f.percent;
+      const score = (this.cfg.mode === 'stock' || this.suddenDeath) ? f.stocks * 1000 - f.percent : (f.kos - f.falls) * 1000 - f.percent;
       if (score > bs + 0.001) { bs = score; best = f.idx; tie = false; } else if (Math.abs(score - bs) < 0.001) tie = true;
     }
     return tie ? -1 : best;
@@ -402,7 +417,7 @@ export class Game {
   // training helpers
   resetTraining() {
     const sp = this.stage.spawns;
-    this.fighters.forEach((f, i) => { f.reset(sp[i % sp.length].x * (i % 2 ? 1 : -1), 0, i % 2 ? -1 : 1); f.state = 'idle'; f.grounded = true; f.ground = { solid: this.stage.solids[0] }; f.comboHits = 0; f.gauge = 0; });
+    this.fighters.forEach((f, i) => { f.reset(sp[i % sp.length].x * (i % 2 ? 1 : -1), 0, i % 2 ? -1 : 1); f.state = 'idle'; f.grounded = true; f.ground = { solid: this.stage.solids[0] }; f.comboHits = 0; f.gauge = 0; f.surge = 100; });
     this.projs = []; this.training.lastDmg = 0;
   }
   setPercent(p: number) { for (const f of this.fighters) f.percent = p; }

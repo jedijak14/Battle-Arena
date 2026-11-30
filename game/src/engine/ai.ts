@@ -82,6 +82,11 @@ export class AI {
 
     if (!t) { c.x = sign(cx - f.x) * (Math.abs(cx - f.x) > 40 ? 1 : 0); return c; }
 
+    // ---- Skyforge Surge: unleash the super when charged and a foe is in range
+    if (f.surge >= 100 && this.level >= 2 && f.grounded && f.state !== 'attack' && Math.hypot(t.x - f.x, t.y - f.y) < 240 && Math.random() < 0.04) {
+      c.shield = true; c.special = true; this.plan = null; return c;
+    }
+
     // ---- defensive reaction
     const dx = t.x - f.x, dy = t.y - f.y, dist = Math.hypot(dx, dy), ad = Math.abs(dx);
     const threat = t.state === 'attack' && t.move && dist < 120 + (t.move.hits.length ? 40 : 0);

@@ -12,7 +12,7 @@ const sk = (s: Skel): number[] => [s.hip, s.neck, s.head, s.sF, s.eF, s.hF, s.sB
 const pose = (p: Pose): number[] => [r2(p.hipY), r2(p.lean), r2(p.head), r2(p.aF[0]), r2(p.aF[1]), r2(p.aB[0]), r2(p.aB[1]), r2(p.lF[0]), r2(p.lF[1]), r2(p.lB[0]), r2(p.lB[1]), r2(p.rot), p.free ? 1 : 0];
 
 export interface Snap {
-  t: number; cd: number; ov: boolean; wn: number; et: number;
+  t: number; cd: number; ov: boolean; wn: number; et: number; sd: boolean;
   ann: [string, number]; fl: [string, number]; sh: number; zp: number;
   fs: ReturnType<typeof snapFighter>[];
   ps: ReturnType<typeof snapProj>[];
@@ -26,7 +26,7 @@ function snapFighter(f: Fighter) {
     x: r2(f.x), y: r2(f.y), vx: r2(f.vx), vy: r2(f.vy), fa: f.facing, st: f.state, sf: f.sf, t: f.t,
     mv: f.move ? f.moveKey : '', mf: f.mf, pc: r2(f.percent), sk: f.stocks, ko: f.kos, fa2: f.falls, dd: r2(f.dmgDealt),
     sh: r2(f.shield), pa: f.parryT, iv: f.invuln, hs: f.hitstop, fl: f.flash, ht: f.hideT,
-    ar: f.armorT, bt: f.buffT, rt: f.reflectT, ct: f.comboT, ch: f.charge, ga: f.gauge, gt: f.gaugeT,
+    ar: f.armorT, bt: f.buffT, rt: f.reflectT, ct: f.comboT, ch: f.charge, ga: f.gauge, gt: f.gaugeT, sg: f.surge,
     sx: r2(f.sx), sy: r2(f.sy), gr: f.grounded, al: f.alive, bl: f.blinkT, dm: r2(f.dmgMul), hl: f.helpless,
     po: pose(f.pose), skel: sk(f.skel), tc: f.trailCol,
     tr: f.trail.slice(-10).map((p) => [r2(p.bx), r2(p.by), r2(p.tx), r2(p.ty), p.age]),
@@ -47,7 +47,7 @@ function snapParticle(p: Particle) {
 
 export function takeSnap(g: Game, snd: [string, number][]): Snap {
   return {
-    t: g.time, cd: g.countdown, ov: g.over, wn: g.winner, et: g.endT,
+    t: g.time, cd: g.countdown, ov: g.over, wn: g.winner, et: g.endT, sd: g.suddenDeath,
     ann: [g.announce.text, g.announce.t], fl: [g.flashCol, r2(g.flashA)], sh: r2(g.shakeAmt), zp: r2(g.zoomPunch),
     fs: g.fighters.map(snapFighter), ps: g.projs.map(snapProj), pt: g.particles.map(snapParticle),
     pl: g.stage.plats.map((p) => [r2(p.x), r2(p.y), p.active ? 1 : 0, r2(p.crumbleT)]),
@@ -60,7 +60,7 @@ const SK_KEYS: V2Key[] = ['hip', 'neck', 'head', 'sF', 'eF', 'hF', 'sB', 'eB', '
 
 /** Apply a snapshot onto the guest's shadow game. `smooth` lerps positions for fluid motion. */
 export function applySnap(g: Game, s: Snap, smooth = 0.55) {
-  g.time = s.t; g.countdown = s.cd; g.over = s.ov; g.winner = s.wn; g.endT = s.et;
+  g.time = s.t; g.countdown = s.cd; g.over = s.ov; g.winner = s.wn; g.endT = s.et; g.suddenDeath = s.sd;
   g.announce = { text: s.ann[0], t: s.ann[1] }; g.flashCol = s.fl[0]; g.flashA = s.fl[1]; g.shakeAmt = s.sh; g.zoomPunch = s.zp;
   s.fs.forEach((d, i) => {
     const f = g.fighters[i]; if (!f) return;
@@ -71,7 +71,7 @@ export function applySnap(g: Game, s: Snap, smooth = 0.55) {
     f.moveKey = d.mv; f.move = d.mv ? f.char.moves[d.mv] ?? null : null; f.mf = d.mf;
     f.percent = d.pc; f.stocks = d.sk; f.kos = d.ko; f.falls = d.fa2; f.dmgDealt = d.dd;
     f.shield = d.sh; f.parryT = d.pa; f.invuln = d.iv; f.hitstop = d.hs; f.flash = d.fl; f.hideT = d.ht;
-    f.armorT = d.ar; f.buffT = d.bt; f.reflectT = d.rt; f.comboT = d.ct; f.charge = d.ch; f.gauge = d.ga; f.gaugeT = d.gt;
+    f.armorT = d.ar; f.buffT = d.bt; f.reflectT = d.rt; f.comboT = d.ct; f.charge = d.ch; f.gauge = d.ga; f.gaugeT = d.gt; f.surge = d.sg;
     f.sx = d.sx; f.sy = d.sy; f.grounded = d.gr; f.alive = d.al; f.blinkT = d.bl; f.dmgMul = d.dm; f.helpless = d.hl;
     const p = d.po;
     f.pose = { hipY: p[0], lean: p[1], head: p[2], aF: [p[3], p[4]], aB: [p[5], p[6]], lF: [p[7], p[8]], lB: [p[9], p[10]], rot: p[11], free: !!p[12] };

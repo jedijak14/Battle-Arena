@@ -27,6 +27,8 @@ class OnlineSession {
   error = '';
   myChar = 0;
   remoteChar = 2;
+  myCostume = 0;
+  remoteCostume = 0;
   cfg: MatchConfig | null = null;
   results: FighterResult[] | null = null;
   remoteInput: Controls = emptyControls();
@@ -47,7 +49,7 @@ class OnlineSession {
   async createRoom() {
     this.reset();
     this.role = 'host'; this.phase = 'waiting'; this.notice = ''; this.error = '';
-    this.myChar = 0; this.remoteChar = 2;
+    this.myChar = 0; this.remoteChar = 2; this.myCostume = 0; this.remoteCostume = 0;
     this.bump();
     const room = new Room(); this.room = room;
     const code = makeCode(); this.code = code;
@@ -69,7 +71,7 @@ class OnlineSession {
   async joinRoom(code: string) {
     this.reset();
     this.role = 'guest'; this.phase = 'waiting'; this.notice = ''; this.error = '';
-    this.myChar = 2; this.remoteChar = 0;
+    this.myChar = 2; this.remoteChar = 0; this.myCostume = 0; this.remoteCostume = 0;
     this.bump();
     const room = new Room(); this.room = room; this.code = code;
     room.onMessage = (m) => this.guestMsg(m);
@@ -104,9 +106,9 @@ class OnlineSession {
   }
 
   // ---------------------------------------------------------------- flow
-  pick(char: number) {
-    this.myChar = char;
-    this.room?.send({ t: 'pick', char });
+  pick(char: number, costume = this.myCostume) {
+    this.myChar = char; this.myCostume = costume;
+    this.room?.send({ t: 'pick', char, costume });
     this.bump();
   }
   goStage() {
@@ -170,10 +172,10 @@ class OnlineSession {
         this.oppName = (m.name as string) || 'Challenger';
         lobby.retract();
         this.phase = 'select';
-        this.room?.send({ t: 'welcome', name: 'Host', char: this.myChar });
+        this.room?.send({ t: 'welcome', name: 'Host', char: this.myChar, costume: this.myCostume });
         audio.sfx('confirm'); this.bump();
         break;
-      case 'pick': this.remoteChar = m.char as number; announcer.char(this.remoteChar); this.bump(); break;
+      case 'pick': { const nc = m.char as number; if (nc !== this.remoteChar) announcer.char(nc); this.remoteChar = nc; this.remoteCostume = (m.costume as number) ?? this.remoteCostume; this.bump(); break; }
       case 'input': this.remoteInput = { ...emptyControls(), ...(m.c as Controls) }; break;
       case 'rematch': if (this.cfg) this.startMatch(this.cfg); break;
       case 'leave': this.abort('Opponent left the room.'); break;
@@ -184,9 +186,10 @@ class OnlineSession {
       case 'welcome':
         this.oppName = (m.name as string) || 'Host';
         this.remoteChar = m.char as number;
+        this.remoteCostume = (m.costume as number) ?? 0;
         this.phase = 'select'; audio.sfx('confirm'); this.bump();
         break;
-      case 'pick': this.remoteChar = m.char as number; announcer.char(this.remoteChar); this.bump(); break;
+      case 'pick': { const nc = m.char as number; if (nc !== this.remoteChar) announcer.char(nc); this.remoteChar = nc; this.remoteCostume = (m.costume as number) ?? this.remoteCostume; this.bump(); break; }
       case 'phase':
         this.phase = m.p as OnlinePhase; this.bump();
         break;

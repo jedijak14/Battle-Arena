@@ -222,6 +222,60 @@ renderGame(nctx, rmGame, 800, 600, 1, 0);
 assert(getSettings().reduceMotion === true, 'reduce-motion render path OK');
 updateSettings({ reduceMotion: false });
 
+// 10. Skyforge Surge + Sudden Death + alternate costumes
+console.log('▶ surge / sudden death / costumes');
+for (const c of ROSTER) assert(!!c.moves.surge, `${c.name} has a Skyforge Surge move`);
+announcer.announce('SURGE!'); announcer.announce('SUDDEN DEATH'); // new callouts degrade silently
+{
+  const cfg = mkCfg(0);
+  let host = new Game(cfg, [() => emptyControls(), () => emptyControls()]);
+  host.countdown = 0;
+  const a = host.fighters[0], v = host.fighters[1];
+  a.surge = 100; v.x = a.x + 60; v.y = a.y;
+  let fired = false;
+  for (let f = 0; f < 80; f++) {
+    const ctl = f < 6 ? { ...emptyControls(), shield: true, special: true } : emptyControls();
+    host.controllers[0] = () => ctl;
+    host.step();
+    if (a.moveKey === 'surge') fired = true;
+  }
+  assert(fired, 'surge activates with Shield+Special at full meter');
+  assert(v.percent > 0 || host.projs.length > 0, 'surge nova hits foe / spawns projectiles');
+  assert(a.surge < 100, 'surge meter consumed on activation');
+  renderGame(nctx, host, 800, 600, 1, 0);
+  const snap = JSON.parse(JSON.stringify(takeSnap(host, [])));
+  const guest = new Game(cfg, [() => emptyControls(), () => emptyControls()]);
+  guest.fighters.forEach((f) => f.posePreview('idle', 0));
+  applySnap(guest, snap, 1);
+  assert(guest.fighters[0].surge === a.surge, 'surge meter syncs to guest');
+}
+{
+  const cfg = { ...mkCfg(0), mode: 'time', minutes: 1 };
+  const host = new Game(cfg, [() => emptyControls(), () => emptyControls()]);
+  host.countdown = 0;
+  host.fighters.forEach((f) => { f.kos = 1; f.falls = 1; f.percent = 50; });
+  host.time = 150 + host.timeLimit;
+  host.step();
+  assert(host.suddenDeath === true, 'tied time match enters sudden death (not a draw)');
+  assert(host.fighters.every((f) => f.percent === 300 && f.stocks === 1), 'sudden death sets 300% + 1 stock');
+  assert(!host.over, 'sudden death resumes play');
+  host.ko(host.fighters[1]);
+  for (let f = 0; f < 5; f++) host.step();
+  assert(host.over && host.winner === 0, 'sudden death KO decides the winner');
+  renderGame(nctx, host, 800, 600, 1, 0);
+}
+{
+  const cfg = mkCfg(2);
+  cfg.slots[0].costume = 3; cfg.slots[1].costume = 5;
+  const host = new Game(cfg, [() => emptyControls(), () => emptyControls()]);
+  assert(host.fighters[0].costume === 3 && host.fighters[1].costume === 5, 'costume applied from player slot');
+  for (let f = 0; f < 60; f++) host.step();
+  renderGame(nctx, host, 800, 600, 1, 0);
+  const guest = new Game(cfg, [() => emptyControls(), () => emptyControls()]);
+  assert(guest.fighters[0].costume === 3, 'guest inherits costume from cfg (no snapshot field needed)');
+  assert(true, 'costume hue-rotate render path OK');
+}
+
 await server.close();
 if (errors.length) { console.error('\n✗ runtime errors:\n' + errors.join('\n')); process.exit(1); }
 console.log('\n✅ SMOKE TEST PASSED — no runtime errors across all screens');

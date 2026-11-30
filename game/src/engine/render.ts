@@ -10,6 +10,14 @@ import { getSettings } from './settings';
 
 const rr = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
+// Alternate costumes: a hue/saturation shift applied at draw time. Black outlines and
+// white highlights are achromatic so they survive the rotation — only the fighter's
+// colours change. Costume 0 is the default (no filter, zero cost).
+export const COSTUME_HUES = [0, 40, 95, 160, 215, 285];
+export const COSTUME_SAT = [1, 1.1, 1.15, 1.1, 1.2, 1.25];
+export const COSTUME_COUNT = COSTUME_HUES.length;
+export const costumeFilter = (i: number) => { const k = ((i % COSTUME_COUNT) + COSTUME_COUNT) % COSTUME_COUNT; return k === 0 ? 'none' : `hue-rotate(${COSTUME_HUES[k]}deg) saturate(${COSTUME_SAT[k]})`; };
+
 // ------------------------------------------------------------------ terrain
 function drawPlat(c: CanvasRenderingContext2D, st: Stage, p: Plat, t: number) {
   const th = st.theme, x = p.x - p.w / 2, y = p.y;
@@ -109,7 +117,8 @@ function drawFighter(c: CanvasRenderingContext2D, f: Fighter, g: Game) {
   const jx = f.hitstop > 0 && f.state === 'hitstun' ? (Math.random() - 0.5) * 7 : 0;
   c.translate(f.x + jx, f.y - (f.state === 'ledge' || f.state === 'down' ? hover * 0.3 : hover));
   c.scale(f.facing * f.sx, f.sy);
-  // ground shadow/ring
+  // ground shadow/ring (alternate costume hue-shifts the rig, not the outlines)
+  c.filter = costumeFilter(f.costume);
   paintFighter(c, f, t, f.color, f.flash > 0);
   c.restore();
 }
@@ -145,6 +154,18 @@ function drawFighterFx(c: CanvasRenderingContext2D, f: Fighter, g: Game) {
     const a = 0.25 + 0.12 * Math.sin(t * 0.2);
     c.fillStyle = rgba(f.armorT > 0 ? '#ffd27a' : f.char.rig.pal.glow, a); c.beginPath(); c.ellipse(f.x, cy, f.w * 0.9, f.h * 0.62, 0, 0, TAU); c.fill(); c.restore();
   }
+  // Skyforge Surge: pulsing aura when charged, big elemental glow while unleashing
+  const surging = f.state === 'attack' && f.moveKey === 'surge';
+  if (f.surge >= 100 || surging) {
+    const col = f.char.rig.pal.glow, pulse = 0.5 + 0.5 * Math.sin(t * 0.25);
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const R = surging ? 80 + pulse * 34 : 42 + pulse * 8;
+    const gr = c.createRadialGradient(f.x, cy, 0, f.x, cy, R);
+    gr.addColorStop(0, rgba(col, surging ? 0.55 : 0.3 + 0.15 * pulse)); gr.addColorStop(1, rgba(col, 0));
+    c.fillStyle = gr; c.beginPath(); c.arc(f.x, cy, R, 0, TAU); c.fill();
+    if (!surging) { c.strokeStyle = rgba(col, 0.5 + 0.4 * pulse); c.lineWidth = 2; c.beginPath(); c.arc(f.x, cy, 34 + pulse * 5, 0, TAU); c.stroke(); }
+    c.restore();
+  }
   if (f.reflectT > 0) { c.strokeStyle = rgba('#c0f0ff', 0.85); c.lineWidth = 3; c.beginPath(); c.arc(f.x + f.facing * 14, cy, 48 + Math.sin(t * 0.5) * 3, -1.2, 1.2); c.stroke(); c.beginPath(); c.arc(f.x + f.facing * 14, cy, 48, Math.PI - 1.2, Math.PI + 1.2); c.stroke(); }
   if (f.isCountering()) { c.strokeStyle = rgba('#ffffff', 0.8); c.lineWidth = 3; c.beginPath(); c.arc(f.x, cy, 50 + Math.sin(t * 0.6) * 4, 0, TAU); c.stroke(); }
   // charge glow + bar
@@ -162,6 +183,14 @@ function drawFighterFx(c: CanvasRenderingContext2D, f: Fighter, g: Game) {
     c.fillStyle = f.color; rr(c, tx - w / 2, ty - 8, w, 16, 8); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
     c.beginPath(); c.moveTo(tx - 5, ty + 8); c.lineTo(tx + 5, ty + 8); c.lineTo(tx, ty + 14); c.closePath(); c.fillStyle = f.color; c.fill(); c.stroke();
     c.fillStyle = '#fff'; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = 3; c.strokeText(label, tx, ty + 0.5); c.fillText(label, tx, ty + 0.5); c.restore();
+  }
+  // "SURGE READY" pill so the super is discoverable
+  if (f.surge >= 100 && !surging) {
+    const ty = f.y - f.h - 44, tx = f.x, pulse = 0.6 + 0.4 * Math.sin(t * 0.3);
+    c.save(); c.font = 'bold 10px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const label = 'SURGE READY', w = c.measureText(label).width + 12;
+    c.globalAlpha = pulse; c.fillStyle = f.char.rig.pal.glow; rr(c, tx - w / 2, ty - 7, w, 14, 7); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#16121f'; c.fillText(label, tx, ty + 0.5); c.restore();
   }
 }
 
@@ -360,9 +389,9 @@ function pctColor(p: number) {
   return `rgb(${r},${gch},${b})`;
 }
 
-export function drawPortrait(c: CanvasRenderingContext2D, ci: number, cx: number, cy: number, r: number, col: string) {
+export function drawPortrait(c: CanvasRenderingContext2D, ci: number, cx: number, cy: number, r: number, col: string, costume = 0) {
   const f = portraitFighter(ci); f.posePreview('idle', 0);
-  c.save(); c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fillStyle = shade(ROSTER[ci].color, -0.6); c.fill(); c.clip();
+  c.save(); c.filter = costumeFilter(costume); c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fillStyle = shade(ROSTER[ci].color, -0.6); c.fill(); c.clip();
   const s = r / 34; c.translate(cx, cy + 66 * s); c.scale(s * 0.95, s * 0.95);
   paintFighter(c, f, 0, null); c.restore();
   c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke();
@@ -377,7 +406,7 @@ function drawHud(c: CanvasRenderingContext2D, g: Game, w: number, h: number) {
     c.fillStyle = 'rgba(10,8,22,0.72)'; rr(c, x, y, pw, ph, 12 * S); c.fill();
     c.strokeStyle = f.color; c.lineWidth = 3; c.stroke();
     c.fillStyle = f.color; rr(c, x, y, pw, 7 * S, 4); c.fill();
-    drawPortrait(c, ROSTER.indexOf(f.char), x + 30 * S, y + 42 * S, 24 * S, f.color);
+    drawPortrait(c, ROSTER.indexOf(f.char), x + 30 * S, y + 42 * S, 24 * S, f.color, f.costume);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = '#fff'; c.font = `bold ${12 * S}px system-ui`;
     c.fillText(`${f.name}${f.cpu ? ' · CPU' : ''}`, x + 60 * S, y + 24 * S);
     const bump = 1 + Math.min(0.3, f.comboT > 70 ? 0.3 : 0), pct = Math.floor(f.percent);
@@ -385,13 +414,17 @@ function drawHud(c: CanvasRenderingContext2D, g: Game, w: number, h: number) {
     c.strokeText(String(pct), 0, 0); c.fillStyle = pctColor(f.percent); c.fillText(String(pct), 0, 0);
     const tw = c.measureText(String(pct)).width; c.font = `900 ${16 * S}px system-ui`; c.strokeText('%', tw + 2, 0); c.fillText('%', tw + 2, 0); c.restore();
     // stocks
-    if (g.cfg.mode === 'stock') {
+    if (g.cfg.mode === 'stock' || g.suddenDeath) {
       const cnt = Math.max(0, f.stocks);
       if (cnt <= 5) for (let k = 0; k < cnt; k++) { c.fillStyle = ROSTER[ROSTER.indexOf(f.char)].color; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(x + pw - 14 * S - k * 15 * S, y + 22 * S, 6 * S, 0, TAU); c.fill(); c.stroke(); }
       else { c.fillStyle = '#fff'; c.textAlign = 'right'; c.font = `bold ${12 * S}px system-ui`; c.fillText(`× ${cnt}`, x + pw - 10 * S, y + 26 * S); }
     } else if (g.cfg.mode === 'time') { c.fillStyle = '#fff'; c.textAlign = 'right'; c.font = `bold ${13 * S}px system-ui`; c.fillText(`KO ${f.kos}  ✕ ${f.falls}`, x + pw - 10 * S, y + 24 * S); }
     // shield / gauge mini bars
     c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(x + 62 * S, y + ph - 9 * S, pw - 74 * S, 3 * S); c.fillStyle = f.shield < 30 ? '#ff6a6a' : '#7fd4ff'; c.fillRect(x + 62 * S, y + ph - 9 * S, (pw - 74 * S) * f.shield / 100, 3 * S);
+    // surge meter (pulses white when the super is ready)
+    const sw = pw - 74 * S, sx = x + 62 * S, sy = y + ph - 14 * S, full = f.surge >= 100, pulse = 0.55 + 0.45 * Math.sin(g.time * 0.3);
+    c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(sx, sy, sw, 3 * S);
+    c.fillStyle = full ? rgba('#ffffff', pulse) : rgba(f.char.rig.pal.glow, 0.95); c.fillRect(sx, sy, sw * Math.min(1, f.surge / 100), 3 * S);
     if (f.char.id === 'dynamo') for (let k = 0; k < 3; k++) { c.fillStyle = k < f.gauge ? '#5ef2ff' : 'rgba(255,255,255,0.15)'; c.fillRect(x + pw - 52 * S + k * 14 * S, y + 40 * S, 11 * S, 5 * S); }
   });
   // timer
@@ -400,6 +433,11 @@ function drawHud(c: CanvasRenderingContext2D, g: Game, w: number, h: number) {
     const txt = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     c.fillStyle = 'rgba(10,8,22,0.7)'; rr(c, w / 2 - 50 * S, 8 * S, 100 * S, 34 * S, 10 * S); c.fill();
     c.fillStyle = g.cfg.mode === 'time' && sec <= 10 ? '#ff6a6a' : '#fff'; c.font = `900 ${24 * S}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, 26 * S);
+  }
+  if (g.suddenDeath && !g.over) {
+    const pulse = 0.7 + 0.3 * Math.sin(g.time * 0.2);
+    c.fillStyle = rgba('#ff4a4a', pulse); c.font = `900 ${13 * S}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('SUDDEN DEATH', w / 2, 54 * S);
   }
   // announce
   if (g.announce.t > 0) {
@@ -417,11 +455,12 @@ function drawHud(c: CanvasRenderingContext2D, g: Game, w: number, h: number) {
 }
 
 // ------------------------------------------------------------------ UI helpers
-export function drawCharPreview(c: CanvasRenderingContext2D, ci: number, w: number, h: number, t: number, anim: string, key: string, haloCol: string | null, scale = 1) {
+export function drawCharPreview(c: CanvasRenderingContext2D, ci: number, w: number, h: number, t: number, anim: string, key: string, haloCol: string | null, scale = 1, costume = 0) {
   const f = portraitFighter(ci, 1);
   c.clearRect(0, 0, w, h);
   f.posePreview(anim, t, key);
   c.save();
+  c.filter = costumeFilter(costume);
   const s = (h / 158) * scale;
   c.translate(w / 2, h * 0.92); c.scale(s, s);
   c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(0, 2, 34, 6, 0, 0, TAU); c.fill();

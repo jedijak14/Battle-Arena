@@ -33,6 +33,7 @@ export class Fighter {
   // status
   jumpsLeft: number; fastFall = false; dropT = 0; invuln = 0; armorT = 0; buffT = 0; dmgMul = 1; reflectT = 0; hideT = 0;
   gauge = 0; gaugeT = 0; upUsed = false; airdodgeUsed = false; helpless = false; ledgeCd = 0; lag = 0;
+  surge = 0; costume = 0; // Skyforge Surge super meter (0..100) + alternate palette index
   shield = 100; parryT = 0; parryCd = 0; shieldBreakT = 0;
   hitstun = 0; hitstop = 0; kdx = 0; kdy = 0; kmag = 0; gvy = 0; tumble = false; bounced = false; spin = 0; lastHitBy = -1; lastHitT = 0;
   holding: Fighter | null = null; heldBy: Fighter | null = null; holdT = 0; pummelT = 0; autoThrow: Move['autoThrow'] | null = null;
@@ -58,7 +59,7 @@ export class Fighter {
     this.x = x; this.y = y; this.vx = this.vy = 0; this.facing = face; this.grounded = false; this.ground = null;
     this.percent = 0; this.alive = true; this.move = null; this.state = 'air'; this.sf = 0; this.charge = 0; this.jumpsLeft = this.stats.jumps;
     this.armorT = this.buffT = this.reflectT = this.hideT = 0; this.dmgMul = 1; this.helpless = false; this.upUsed = false; this.airdodgeUsed = false;
-    this.holding = this.heldBy = null; this.ledge = null; this.hitstop = 0; this.shield = 100; this.invuln = 0; this.trail = [];
+    this.holding = this.heldBy = null; this.ledge = null; this.hitstop = 0; this.shield = 100; this.invuln = 0; this.trail = []; this.surge = 0;
   }
 
   // ------------------------------------------------------------------ input
@@ -99,6 +100,11 @@ export class Fighter {
     if (!this.alive) { this.respT--; return; }
     this.timers(g);
     this.sf++;
+    // Skyforge Surge: Shield + Special with a full meter unleashes a super (any actionable state)
+    if (this.surge >= 100 && this.ctl.shield && this.want('special') && this.char.moves.surge
+      && ['idle', 'walk', 'run', 'crouch', 'air', 'shield', 'land'].includes(this.state)) {
+      this.eat('special'); this.surge = 0; this.startMove('surge', g);
+    }
     switch (this.state) {
       case 'idle': case 'walk': case 'run': case 'crouch': this.groundUpdate(g); break;
       case 'jumpsquat': this.jumpsquat(g); break;
@@ -582,7 +588,7 @@ export class Fighter {
   }
   startRespawn(g: Game) {
     this.alive = true; this.percent = 0; this.move = null; this.shield = 100; this.helpless = false; this.upUsed = false; this.jumpsLeft = this.stats.jumps;
-    this.armorT = this.buffT = 0; this.dmgMul = 1; this.gauge = 0; this.hitstun = 0; this.releaseGrabs(); this.releaseLedge();
+    this.armorT = this.buffT = 0; this.dmgMul = 1; this.gauge = 0; this.surge = 0; this.hitstun = 0; this.releaseGrabs(); this.releaseLedge();
     this.enter('respawn'); this.x = g.stage.respawn.x; this.y = g.stage.respawn.y; this.grounded = false; this.invuln = 200; this.facing = this.x <= 0 ? 1 : -1; this.trail = [];
   }
   deadUpdate() { /* handled by game */ }

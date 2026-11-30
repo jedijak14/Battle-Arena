@@ -42,8 +42,8 @@ export default function App() {
   const rootCls = `fixed inset-0 overflow-hidden bg-[#0b0820] ${reduceMotion ? 'reduce-motion' : ''}`;
 
   const netSlots: PlayerSlot[] = [
-    { kind: 'human', device: onlineDevice, char: ol.myChar, level: 2, name: 'P1' },
-    { kind: 'human', device: 'remote', char: ol.remoteChar, level: 2, name: ol.oppName },
+    { kind: 'human', device: onlineDevice, char: ol.myChar, level: 2, name: 'P1', costume: ol.myCostume },
+    { kind: 'human', device: 'remote', char: ol.remoteChar, level: 2, name: ol.oppName, costume: ol.remoteCostume },
   ];
   const netCfg: MatchConfig = ol.cfg ?? { ...onlineCfg, slots: netSlots };
 
@@ -81,7 +81,7 @@ export default function App() {
           <CharSelect
             slots={netSlots} setSlots={(s) => setOnlineDevice(s[0].device)} mode="stock"
             onBack={() => online.leave()} onNext={() => online.goStage()}
-            online={{ myChar: ol.myChar, remoteChar: ol.remoteChar, oppName: ol.oppName, isHost: ol.isHost, onPick: (ci) => online.pick(ci) }}
+            online={{ myChar: ol.myChar, remoteChar: ol.remoteChar, oppName: ol.oppName, isHost: ol.isHost, onPick: (ci, costume) => online.pick(ci, costume) }}
           />
         )}
         {ol.phase === 'stage' && (ol.isHost

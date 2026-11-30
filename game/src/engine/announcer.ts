@@ -34,9 +34,11 @@ import frost from '../assets/announcer/frost.mp3';
 import vex from '../assets/announcer/vex.mp3';
 import piper from '../assets/announcer/piper.mp3';
 import talon from '../assets/announcer/talon.mp3';
+import surge from '../assets/announcer/surge.mp3';
+import sudden from '../assets/announcer/sudden.mp3';
 
 const URLS: Record<string, string> = {
-  title, choose, ready, three, two, one, go, game, time, winner, draw, versus, timebattle, training, online,
+  title, choose, ready, three, two, one, go, game, time, winner, draw, versus, timebattle, training, online, surge, sudden,
   sol, brannoc, zephyra, orin, gorrum, thistle, jinx, dynamo, morrow, cinder, frost, vex, piper, talon,
 };
 const NUM: Record<string, string> = { '3': 'three', '2': 'two', '1': 'one' };
@@ -93,6 +95,8 @@ class Announcer {
     else if (text === 'GAME!') this.say('game');
     else if (text === 'TIME!') this.say('time');
     else if (text === 'READY') this.say('ready');
+    else if (text === 'SURGE!') this.say('surge');
+    else if (text === 'SUDDEN DEATH') this.say('sudden');
   }
 
   private duck(dur: number) {

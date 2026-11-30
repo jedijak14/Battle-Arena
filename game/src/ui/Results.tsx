@@ -43,6 +43,7 @@ export function Results({ results, cfg, onRematch, onSelect, onMenu, onlineGuest
   const win = results.find((r) => r.winner);
   const sorted = [...results].sort((a, b) => (b.winner ? 1 : 0) - (a.winner ? 1 : 0) || b.kos - a.kos || a.falls - b.falls);
   const slotIdx = (r: FighterResult) => cfg.slots.map((s, i) => ({ s, i })).filter((o) => o.s.kind !== 'off')[r.idx]?.i ?? r.idx;
+  const costumeOf = (r: FighterResult) => cfg.slots[slotIdx(r)]?.costume ?? 0;
   const winCol = win ? PLAYER_COLORS[slotIdx(win)] : '#ffc93a';
   const winChar = win ? ROSTER[win.char] : null;
   const modeLabel = cfg.mode === 'stock' ? `Stock ×${cfg.stocks}` : cfg.mode === 'time' ? `Time ${cfg.minutes}:00` : 'Training';
@@ -73,7 +74,7 @@ export function Results({ results, cfg, onRematch, onSelect, onMenu, onlineGuest
               </div>
               <div className="anim-rise relative -mt-2" style={{ animationDelay: '150ms' }}>
                 <div className="absolute bottom-2 left-1/2 h-6 w-52 -translate-x-1/2 rounded-[50%]" style={{ background: `radial-gradient(ellipse, ${winCol}66, transparent 70%)` }} />
-                <CharCanvas ci={win.char} w={280} h={370} anim="win" halo={winCol} scale={1.05} />
+                <CharCanvas ci={win.char} w={280} h={370} anim="win" halo={winCol} scale={1.05} costume={costumeOf(win)} />
               </div>
               <div className="anim-rise z-10 -mt-3 text-center" style={{ animationDelay: '260ms' }}>
                 <div className="font-display text-3xl italic leading-none sm:text-4xl" style={{ color: winChar.color, textShadow: '0 3px 0 #16121f, 0 0 26px rgba(0,0,0,0.5)' }}>{winChar.name.toUpperCase()}</div>
@@ -91,7 +92,7 @@ export function Results({ results, cfg, onRematch, onSelect, onMenu, onlineGuest
               <div className="mt-2 flex items-end justify-center gap-2">
                 {sorted.slice(0, 2).map((r) => (
                   <div key={r.idx} className="anim-rise" style={{ animationDelay: '150ms' }}>
-                    <CharCanvas ci={r.char} w={190} h={260} anim="idle" halo={PLAYER_COLORS[slotIdx(r)]} />
+                    <CharCanvas ci={r.char} w={190} h={260} anim="idle" halo={PLAYER_COLORS[slotIdx(r)]} costume={costumeOf(r)} />
                     <div className="text-center font-display text-xl italic" style={{ color: ROSTER[r.char].color, textShadow: '0 2px 0 #16121f' }}>{ROSTER[r.char].name.toUpperCase()}</div>
                   </div>
                 ))}
@@ -121,7 +122,7 @@ export function Results({ results, cfg, onRematch, onSelect, onMenu, onlineGuest
                     <div className="grid h-9 w-9 flex-none rotate-45 place-items-center rounded-md border-2 border-[#16121f]" style={{ background: RANK_COL[i] ?? RANK_COL[3], boxShadow: '0 3px 0 #16121f' }}>
                       <span className="-rotate-45 font-display text-base italic text-[#16121f]">{i + 1}</span>
                     </div>
-                    <div className="flex-none"><CharCanvas ci={r.char} w={46} h={60} anim={r.winner ? 'win' : 'idle'} animate={r.winner} halo={null} /></div>
+                    <div className="flex-none"><CharCanvas ci={r.char} w={46} h={60} anim={r.winner ? 'win' : 'idle'} animate={r.winner} halo={null} costume={costumeOf(r)} /></div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate font-ui text-lg font-bold uppercase leading-none" style={{ color: c.color }}>{c.name}</span>

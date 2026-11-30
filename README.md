@@ -1,8 +1,9 @@
 # Battle-Arena — Skyforge Arena
 
 A canvas platform fighter (Smash-style) with **fourteen original fighters**,
-thirteen hazard stages, stock / time / training modes, **online 1-on-1 play**, a voiced
-**SSBU-style announcer**, keyboard + gamepad + touch input, and a procedural
+thirteen hazard stages, **Skyforge Surge supers**, **sudden-death tie-breakers**,
+**alternate costumes**, stock / time / training modes, **online 1-on-1 play**, a
+voiced **SSBU-style announcer**, keyboard + gamepad + touch input, and a procedural
 WebAudio soundtrack. The source lives in [`game/`](game/).
 
 ## Run it
@@ -45,10 +46,21 @@ host's pause freezes both sides. Rematch instantly from the results screen.
 - **SSBU-style character select** — portrait mosaic with live player cursors
   (P1–P4 or YOU/OPP online), big fighter art + dossier, player token plates.
 - **Voiced announcer** — a real recorded narrator shouts each fighter's name on
-  select, counts down "3, 2, 1, GO!", calls "Game!" / "Time!", and declares
-  "The winner is… [fighter]!" (or "Draw!"). Toggle + volume in Settings → Audio.
-  Clips live in `game/src/assets/announcer/`; `game/slice-announcer.mjs` cuts
-  them from two studio takes (kept out of git) at MP3 frame boundaries.
+  select, counts down "3, 2, 1, GO!", calls "Game!" / "Time!", declares
+  "The winner is… [fighter]!" (or "Draw!"), and shouts **"Surge!"** and
+  **"Sudden death!"**. Toggle + volume in Settings → Audio. 31 clips live in
+  `game/src/assets/announcer/`; `game/slice-announcer.mjs` cuts them from three
+  studio takes (kept out of git) at MP3 frame boundaries.
+- **⚡ Skyforge Surge** — a Final-Smash-style super. Dealing and taking damage
+  fills a per-fighter surge meter (shown on the HUD plate); when full the fighter
+  glows and shows "SURGE READY". Press **Shield + Special** to unleash an
+  invulnerable, element-themed nova that launches everyone nearby. Every fighter
+  has one, the CPU uses it, and the meter syncs online. Training starts charged.
+- **Sudden Death** — a tied match (stock or time) no longer ends in a draw: it
+  resets everyone to 300% with one stock for a first-KO-wins showdown.
+- **Alternate costumes** — six palette-swapped colors per fighter, chosen on the
+  select screen and synced online. Implemented as a draw-time hue/saturation
+  shift, so the rig art (and its black outlines) is untouched.
 - **Fourteen fighters** — Sol, Brannoc, Zephyra, Orin, Gorrum, Thistle, Jinx,
   Dynamo, Morrow, Cinder, plus **Frost** (ice zoner), **Vex** (hex witch),
   **Piper** (bard) and **Talon** (sky hunter), each with a unique rig, normals

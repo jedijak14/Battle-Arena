@@ -101,6 +101,7 @@ export interface PlayerSlot {
   char: number; // roster index
   level: number; // cpu level 1..4
   name: string;
+  costume?: number; // alternate palette index (0 = default)
 }
 export interface MatchConfig {
   mode: 'stock' | 'time' | 'training';

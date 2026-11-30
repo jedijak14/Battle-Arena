@@ -10,10 +10,11 @@ import { announcer } from '../engine/announcer';
 import { padButtonLabel, padLayout } from '../engine/settings';
 import { LEVEL_NAMES } from '../engine/ai';
 import { PLAYER_COLORS } from '../engine/game';
+import { COSTUME_COUNT, costumeFilter } from '../engine/render';
 import { ChevronLeftIcon, ChevronRightIcon, DiceIcon, RefreshIcon, GlobeIcon } from './Icons';
 import type { MatchConfig, PlayerSlot } from '../engine/types';
 
-export interface OnlineInfo { myChar: number; remoteChar: number; oppName: string; isHost: boolean; onPick: (ci: number) => void }
+export interface OnlineInfo { myChar: number; remoteChar: number; oppName: string; isHost: boolean; onPick: (ci: number, costume?: number) => void }
 interface Props {
   slots: PlayerSlot[]; setSlots: (s: PlayerSlot[]) => void; mode: MatchConfig['mode'];
   onBack: () => void; onNext: () => void; online?: OnlineInfo;
@@ -104,6 +105,12 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
     for (let k = 1; k < visible; k++) { const n = (active + k) % visible; if (next[n].kind !== 'off' && n > active) { setActive(n); break; } }
   };
   const random = () => pick(Math.floor(Math.random() * ROSTER.length));
+  const setCostume = (i: number) => {
+    audio.sfx('select');
+    if (online) { online.onPick(eff[0].char, i); return; }
+    setSlots(slots.map((s, j) => (j === active ? { ...s, costume: i } : s)));
+  };
+  const activeCostume = eff[active]?.costume ?? 0;
   const ready = online ? true : eff.slice(0, visible).filter((s) => s.kind !== 'off').length >= 2;
   const key = SEQ[seq];
   const ch = ROSTER[previewChar];
@@ -169,7 +176,7 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
           <div className="panel scroll-y hidden w-[36%] max-w-[440px] shrink-0 flex-col gap-2 p-3 lg:flex">
             <div className="flex items-start gap-3">
               <div className="relative rounded-xl" style={{ background: `radial-gradient(circle at 50% 70%, ${ch.color}55, transparent 70%)` }}>
-                <CharCanvas ci={previewChar} w={168} h={228} anim={key === 'idle' || key === 'run' ? key : 'attack'} moveKey={key} halo={PLAYER_COLORS[active]} scale={1.05} />
+                <CharCanvas ci={previewChar} w={168} h={228} anim={key === 'idle' || key === 'run' ? key : 'attack'} moveKey={key} halo={PLAYER_COLORS[active]} scale={1.05} costume={activeCostume} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="font-display text-3xl italic leading-none" style={{ color: ch.color, textShadow: `0 2px 0 ${INK}` }}>{ch.name.toUpperCase()}</div>
@@ -186,12 +193,23 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
               <div className="text-[11px] font-bold text-indigo-200">Air jumps: <span className="text-white">{ch.stats.jumps}</span> · Weight: <span className="text-white">{ch.stats.weight}</span></div>
             </div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-sky-300">Signature: <span className="normal-case text-white">{ch.signature}</span></div>
+            <div className="rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-200">⚡ Skyforge Surge: <span className="font-normal text-amber-100">fill the meter with damage, then press Shield + Special to unleash a super.</span></div>
             <div className="grid gap-1">
               {([['n', 'Neutral'], ['s', 'Side'], ['u', 'Up'], ['d', 'Down']] as const).map(([k, l]) => (
                 <div key={k} className="rounded-lg bg-black/25 px-2 py-1 text-xs"><span className="mr-1 rounded bg-white/15 px-1.5 font-black text-amber-300">{l}</span><b>{ch.specials[k][0]}</b><div className="text-[11px] text-indigo-200/90">{ch.specials[k][1]}</div></div>
               ))}
             </div>
           </div>
+        </div>
+
+        {/* ---- alternate costume picker (controls the active player) ---- */}
+        <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-xl bg-black/25 px-3 py-1.5">
+          <span className="mr-1 font-ui text-[10px] font-bold uppercase tracking-widest text-indigo-200">{online ? 'Your color' : training && active === 1 ? 'Dummy color' : `P${active + 1} color`}</span>
+          {Array.from({ length: COSTUME_COUNT }, (_, i) => (
+            <button key={i} onClick={() => setCostume(i)} aria-label={`Color ${i + 1}`} title={`Color ${i + 1}`}
+              className="h-6 w-6 rounded-full border-2 transition-transform hover:scale-110"
+              style={{ background: ch.color, filter: costumeFilter(i), borderColor: activeCostume === i ? '#ffffff' : '#16121f', boxShadow: activeCostume === i ? '0 0 9px #ffffffcc' : '0 2px 0 rgba(0,0,0,.4)' }} />
+          ))}
         </div>
 
         {/* ---- player token plates (SSBU bottom bar) ---- */}
@@ -208,7 +226,7 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
                   opacity: on ? 1 : 0.65, cursor: online ? 'default' : 'pointer',
                 }}>
                 <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg border-2" style={{ borderColor: INK, background: on ? `${c.color}33` : 'rgba(255,255,255,.06)' }}>
-                  {on ? <Portrait ci={s.char} size={46} ring={PLAYER_COLORS[i]} /> : <span className="text-lg font-black text-white/30">–</span>}
+                  {on ? <Portrait ci={s.char} size={46} ring={PLAYER_COLORS[i]} costume={s.costume ?? 0} /> : <span className="text-lg font-black text-white/30">–</span>}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
