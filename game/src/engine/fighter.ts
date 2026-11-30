@@ -34,6 +34,7 @@ export class Fighter {
   jumpsLeft: number; fastFall = false; dropT = 0; invuln = 0; armorT = 0; buffT = 0; dmgMul = 1; reflectT = 0; hideT = 0;
   gauge = 0; gaugeT = 0; upUsed = false; airdodgeUsed = false; helpless = false; ledgeCd = 0; lag = 0;
   surge = 0; costume = 0; // Skyforge Surge super meter (0..100) + alternate palette index
+  speedT = 0; starT = 0; // item buffs: Speed Boot (frames) / Starman invincibility (frames)
   shield = 100; parryT = 0; parryCd = 0; shieldBreakT = 0;
   hitstun = 0; hitstop = 0; kdx = 0; kdy = 0; kmag = 0; gvy = 0; tumble = false; bounced = false; spin = 0; lastHitBy = -1; lastHitT = 0;
   holding: Fighter | null = null; heldBy: Fighter | null = null; holdT = 0; pummelT = 0; autoThrow: Move['autoThrow'] | null = null;
@@ -60,6 +61,7 @@ export class Fighter {
     this.percent = 0; this.alive = true; this.move = null; this.state = 'air'; this.sf = 0; this.charge = 0; this.jumpsLeft = this.stats.jumps;
     this.armorT = this.buffT = this.reflectT = this.hideT = 0; this.dmgMul = 1; this.helpless = false; this.upUsed = false; this.airdodgeUsed = false;
     this.holding = this.heldBy = null; this.ledge = null; this.hitstop = 0; this.shield = 100; this.invuln = 0; this.trail = []; this.surge = 0;
+    this.speedT = this.starT = 0; this.lastHitBy = -1; this.lastHitT = 0; this.comboHits = this.comboDmg = this.comboT = 0;
   }
 
   // ------------------------------------------------------------------ input
@@ -137,6 +139,8 @@ export class Fighter {
     if (this.armorT > 0) this.armorT--;
     if (this.buffT > 0) { this.buffT--; if (this.buffT === 0) this.dmgMul = 1; }
     if (this.reflectT > 0) this.reflectT--;
+    if (this.speedT > 0) this.speedT--;
+    if (this.starT > 0) this.starT--;
     if (this.hideT > 0) this.hideT--;
     if (this.ledgeCd > 0) this.ledgeCd--;
     if (this.parryT > 0) this.parryT--;
@@ -168,7 +172,7 @@ export class Fighter {
       const flicked = d > 0 ? this.fl.r < 5 : this.fl.l < 5;
       if (this.state === 'run') {
         if (d !== this.facing) { this.facing = d; this.vx *= 0.3; this.sf = 0; g.dust(this.x, this.y, -d); }
-        this.vx += d * 0.95; this.vx = clamp(this.vx, -st.run, st.run);
+        this.vx += d * 0.95 * this.spdMul; this.vx = clamp(this.vx, -st.run * this.spdMul, st.run * this.spdMul);
         if (Math.floor(this.sf) % 7 === 0) g.dust(this.x, this.y, -d, 1);
       } else if (flicked && ax > 0.6) {
         this.enter('run'); this.facing = d; this.vx = d * st.run * 0.65; g.dust(this.x, this.y, -d);
@@ -177,7 +181,7 @@ export class Fighter {
       } else {
         if (this.state !== 'walk') this.enter('walk');
         this.facing = d;
-        const target = d * st.walk * Math.min(1, ax / 0.75);
+        const target = d * st.walk * this.spdMul * Math.min(1, ax / 0.75);
         this.vx += clamp(target - this.vx, -0.55, 0.55);
       }
     } else {
@@ -288,7 +292,7 @@ export class Fighter {
     // horizontal drift
     const ax = c.x * (this.helpless ? 0.5 : 1);
     if (Math.abs(ax) > 0.15) {
-      if (Math.abs(this.vx) < st.airSpeed * Math.abs(ax) || sign(ax) !== sign(this.vx)) this.vx += ax * st.airAccel * 2.2;
+      if (Math.abs(this.vx) < st.airSpeed * this.spdMul * Math.abs(ax) || sign(ax) !== sign(this.vx)) this.vx += ax * st.airAccel * 2.2 * this.spdMul;
       if (!this.helpless && this.sf < 2) this.facing = sign(ax) as 1 | -1;
     } else this.vx *= 0.985;
     this.vx *= 0.998;
@@ -425,7 +429,9 @@ export class Fighter {
   }
 
   // ------------------------------------------------------------------ hit reactions
-  hittable() { return this.alive && this.invuln <= 0 && !this.moveInvuln() && this.state !== 'dead' && this.state !== 'respawn' && this.state !== 'win'; }
+  hittable() { return this.alive && this.invuln <= 0 && this.starT <= 0 && !this.moveInvuln() && this.state !== 'dead' && this.state !== 'respawn' && this.state !== 'win'; }
+  /** Speed Boot item multiplier. */
+  get spdMul() { return this.speedT > 0 ? 1.45 : 1; }
   hurtRect() {
     const hw = this.w * 0.5, h = this.state === 'down' ? 26 : this.state === 'crouch' ? this.h * 0.68 : this.h;
     return { x1: this.x - hw, x2: this.x + hw, y1: this.y - h, y2: this.y };
@@ -589,6 +595,7 @@ export class Fighter {
   startRespawn(g: Game) {
     this.alive = true; this.percent = 0; this.move = null; this.shield = 100; this.helpless = false; this.upUsed = false; this.jumpsLeft = this.stats.jumps;
     this.armorT = this.buffT = 0; this.dmgMul = 1; this.gauge = 0; this.surge = 0; this.hitstun = 0; this.releaseGrabs(); this.releaseLedge();
+    this.speedT = this.starT = 0; this.lastHitBy = -1; this.lastHitT = 0; this.comboHits = this.comboDmg = this.comboT = 0;
     this.enter('respawn'); this.x = g.stage.respawn.x; this.y = g.stage.respawn.y; this.grounded = false; this.invuln = 200; this.facing = this.x <= 0 ? 1 : -1; this.trail = [];
   }
   deadUpdate() { /* handled by game */ }

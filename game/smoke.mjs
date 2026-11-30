@@ -298,6 +298,91 @@ announcer.announce('SURGE!'); announcer.announce('SUDDEN DEATH'); // new callout
   assert(true, 'costume hue-rotate render path OK');
 }
 
+// 11. Battlefield items + bug-fix regressions
+console.log('▶ items + bug fixes');
+{
+  const stock = new Game(mkCfg(0), [() => emptyControls(), () => emptyControls()]);
+  assert(stock.itemsEnabled === true, 'items enabled by default in stock mode');
+  const train = new Game({ ...mkCfg(0), mode: 'training' }, [() => emptyControls(), () => emptyControls()]);
+  assert(train.itemsEnabled === false, 'items disabled in training mode');
+  const off = new Game({ ...mkCfg(0), items: false }, [() => emptyControls(), () => emptyControls()]);
+  assert(off.itemsEnabled === false, 'items toggle off disables items');
+}
+{
+  const g = new Game(mkCfg(0), [() => emptyControls(), () => emptyControls()]);
+  g.countdown = 0;
+  const f = g.fighters[0];
+  f.x = 0; f.y = g.stage.solids[0].y; f.percent = 80;
+  const mk = (kind) => g.items.push({ id: ++g.iid, kind, x: f.x, y: f.y - f.h * 0.5, vx: 0, vy: 0, age: 20, life: 900, grounded: true, r: 15 });
+  mk('heart'); g.step();
+  assert(f.percent === 50, 'heart heals 30% (80 -> 50)');
+  f.surge = 60; mk('surge'); g.step();
+  assert(f.surge === 100, 'surge cell caps at 100 (60 + 50)');
+  mk('speed'); g.step();
+  assert(f.speedT > 0 && f.spdMul > 1, 'speed boot sets timer + speed multiplier');
+  mk('star'); g.step();
+  assert(f.starT > 0 && f.hittable() === false, 'star grants invincibility');
+  const before = f.percent;
+  g.hit(g.fighters[1], f, { dmg: 20, bkb: 8, ks: 1, ang: 45, fx: 'blunt', dir: 1, x: f.x, y: f.y - 40, kind: 'move' });
+  assert(f.percent === before, 'star blocks incoming damage');
+  renderGame(nctx, g, 800, 600, 1, 0);
+}
+{
+  const cfg = mkCfg(0);
+  const host = new Game(cfg, [() => emptyControls(), () => emptyControls()]);
+  host.countdown = 0;
+  host.fighters[0].speedT = 200; host.fighters[0].starT = 150;
+  host.items.push({ id: 1, kind: 'star', x: 10, y: -20, vx: 0, vy: 0, age: 30, life: 900, grounded: true, r: 15 });
+  const snap = JSON.parse(JSON.stringify(takeSnap(host, [])));
+  const guest = new Game(cfg, [() => emptyControls(), () => emptyControls()]);
+  guest.fighters.forEach((ff) => ff.posePreview('idle', 0));
+  applySnap(guest, snap, 1);
+  assert(guest.items.length === 1 && guest.items[0].kind === 'star', 'items sync to guest');
+  assert(guest.fighters[0].speedT === 200 && guest.fighters[0].starT === 150, 'item buff timers sync to guest');
+  renderGame(nctx, guest, 800, 600, 1, 0);
+}
+{
+  const cfg = { ...mkCfg(0), slots: [
+    { kind: 'human', device: 'kb1', char: 0, level: 2, name: 'P1' },
+    { kind: 'cpu', device: '', char: 1, level: 3, name: 'CPU' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P4' }] };
+  const g = new Game(cfg, [() => emptyControls(), () => emptyControls()]);
+  g.countdown = 0; g.itemT = 419;
+  for (let i = 0; i < 500; i++) g.step();
+  assert(g.iid >= 1, 'items spawn over time');
+  renderGame(nctx, g, 800, 600, 1, 0);
+  assert(true, 'CPU + items sim/render OK');
+}
+{
+  // post-match: no damage after GAME!, and the winner can't be KO'd
+  const g = new Game(mkCfg(0), [() => emptyControls(), () => emptyControls()]);
+  g.countdown = 0; g.over = true; g.winner = 0;
+  const v = g.fighters[1], before = v.percent;
+  const ok = g.hit(g.fighters[0], v, { dmg: 20, bkb: 8, ks: 1, ang: 45, fx: 'blunt', dir: 1, x: v.x, y: v.y - 40, kind: 'move' });
+  assert(ok === false && v.percent === before, 'no damage applies after the match is over');
+  const w = g.fighters[0];
+  w.x = g.stage.blast.r + 500; w.y = 0; w.alive = true; w.state = 'air';
+  g.step();
+  assert(w.alive === true, 'winner is not KO\'d during the victory sequence');
+}
+{
+  const g = new Game(mkCfg(0), [() => emptyControls(), () => emptyControls()]);
+  const f = g.fighters[0];
+  f.lastHitBy = 1; f.lastHitT = g.time;
+  f.startRespawn(g);
+  assert(f.lastHitBy === -1, 'respawn clears stale KO credit');
+}
+{
+  const g = new Game(mkCfg(0), [() => emptyControls(), () => emptyControls()]);
+  g.countdown = 0;
+  const a = g.fighters[0], v = g.fighters[1];
+  const p = g.spawnRaw(a.idx, { kind: 'whip', x: v.x, y: v.y - 40, vx: 5, r: 16, life: 30, follow: true, reflectable: true, dmg: 8 });
+  v.reflectT = 12; v.x = p.x; v.y = p.y + 40;
+  for (let i = 0; i < 8 && p.owner === a.idx; i++) g.step();
+  assert(p.owner === v.idx && p.follow === false, 'reflected follow-projectile detaches and returns to sender');
+}
+
 await server.close();
 if (errors.length) { console.error('\n✗ runtime errors:\n' + errors.join('\n')); process.exit(1); }
 console.log('\n✅ SMOKE TEST PASSED — no runtime errors across all screens');

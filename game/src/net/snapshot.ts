@@ -2,7 +2,7 @@
 // to a shadow Game and renders it. Compact plain-JSON snapshots (~2-5 KB).
 import type { Game, Particle } from '../engine/game';
 import type { Fighter } from '../engine/fighter';
-import type { Projectile } from '../engine/types';
+import type { Item, Projectile } from '../engine/types';
 import type { Pose, Skel } from '../engine/pose';
 
 type V2 = { x: number; y: number };
@@ -16,6 +16,7 @@ export interface Snap {
   ann: [string, number]; fl: [string, number]; sh: number; zp: number;
   fs: ReturnType<typeof snapFighter>[];
   ps: ReturnType<typeof snapProj>[];
+  it: ReturnType<typeof snapItem>[];
   pt: ReturnType<typeof snapParticle>[];
   pl: number[][]; hz: unknown[]; wr: unknown[]; wd: unknown;
   snd: [string, number][];
@@ -26,7 +27,7 @@ function snapFighter(f: Fighter) {
     x: r2(f.x), y: r2(f.y), vx: r2(f.vx), vy: r2(f.vy), fa: f.facing, st: f.state, sf: f.sf, t: f.t,
     mv: f.move ? f.moveKey : '', mf: f.mf, pc: r2(f.percent), sk: f.stocks, ko: f.kos, fa2: f.falls, dd: r2(f.dmgDealt),
     sh: r2(f.shield), pa: f.parryT, iv: f.invuln, hs: f.hitstop, fl: f.flash, ht: f.hideT,
-    ar: f.armorT, bt: f.buffT, rt: f.reflectT, ct: f.comboT, ch: f.charge, ga: f.gauge, gt: f.gaugeT, sg: f.surge,
+    ar: f.armorT, bt: f.buffT, rt: f.reflectT, ct: f.comboT, ch: f.charge, ga: f.gauge, gt: f.gaugeT, sg: f.surge, spd: f.speedT, star: f.starT,
     sx: r2(f.sx), sy: r2(f.sy), gr: f.grounded, al: f.alive, bl: f.blinkT, dm: r2(f.dmgMul), hl: f.helpless,
     po: pose(f.pose), skel: sk(f.skel), tc: f.trailCol,
     tr: f.trail.slice(-10).map((p) => [r2(p.bx), r2(p.by), r2(p.tx), r2(p.ty), p.age]),
@@ -37,6 +38,9 @@ function snapProj(p: Projectile) {
     id: p.id, k: p.kind, ow: p.owner, x: r2(p.x), y: r2(p.y), vx: r2(p.vx), vy: r2(p.vy), r: p.r, sc: p.scale,
     c1: p.col, c2: p.col2, fc: p.face, ag: p.age, lf: p.life, ar: p.armed, hp: p.hp, da: p.data,
   };
+}
+function snapItem(it: Item) {
+  return { id: it.id, k: it.kind, x: r2(it.x), y: r2(it.y), ag: it.age, gr: it.grounded ? 1 : 0 };
 }
 function snapParticle(p: Particle) {
   const base = { k: p.k, x: r2(p.x), y: r2(p.y), vx: r2(p.vx), vy: r2(p.vy), l: p.life, m: p.max, s: r2(p.size), c: p.col, g: p.grav, ro: r2(p.rot) };
@@ -49,7 +53,7 @@ export function takeSnap(g: Game, snd: [string, number][]): Snap {
   return {
     t: g.time, cd: g.countdown, ov: g.over, wn: g.winner, et: g.endT, sd: g.suddenDeath,
     ann: [g.announce.text, g.announce.t], fl: [g.flashCol, r2(g.flashA)], sh: r2(g.shakeAmt), zp: r2(g.zoomPunch),
-    fs: g.fighters.map(snapFighter), ps: g.projs.map(snapProj), pt: g.particles.map(snapParticle),
+    fs: g.fighters.map(snapFighter), ps: g.projs.map(snapProj), it: g.items.map(snapItem), pt: g.particles.map(snapParticle),
     pl: g.stage.plats.map((p) => [r2(p.x), r2(p.y), p.active ? 1 : 0, r2(p.crumbleT)]),
     hz: g.stage.hazards, wr: g.stage.warn, wd: g.stage.wind, snd,
   };
@@ -71,7 +75,7 @@ export function applySnap(g: Game, s: Snap, smooth = 0.55) {
     f.moveKey = d.mv; f.move = d.mv ? f.char.moves[d.mv] ?? null : null; f.mf = d.mf;
     f.percent = d.pc; f.stocks = d.sk; f.kos = d.ko; f.falls = d.fa2; f.dmgDealt = d.dd;
     f.shield = d.sh; f.parryT = d.pa; f.invuln = d.iv; f.hitstop = d.hs; f.flash = d.fl; f.hideT = d.ht;
-    f.armorT = d.ar; f.buffT = d.bt; f.reflectT = d.rt; f.comboT = d.ct; f.charge = d.ch; f.gauge = d.ga; f.gaugeT = d.gt; f.surge = d.sg;
+    f.armorT = d.ar; f.buffT = d.bt; f.reflectT = d.rt; f.comboT = d.ct; f.charge = d.ch; f.gauge = d.ga; f.gaugeT = d.gt; f.surge = d.sg; f.speedT = d.spd; f.starT = d.star;
     f.sx = d.sx; f.sy = d.sy; f.grounded = d.gr; f.alive = d.al; f.blinkT = d.bl; f.dmgMul = d.dm; f.helpless = d.hl;
     const p = d.po;
     f.pose = { hipY: p[0], lean: p[1], head: p[2], aF: [p[3], p[4]], aB: [p[5], p[6]], lF: [p[7], p[8]], lB: [p[9], p[10]], rot: p[11], free: !!p[12] };
@@ -86,6 +90,7 @@ export function applySnap(g: Game, s: Snap, smooth = 0.55) {
     dmg: 0, bkb: 0, ks: 0, ang: 0, grav: 0, fx: 'magic', pierce: false, rehit: 0, hitMap: {}, stop: 0,
     follow: false, solidDie: false, reflectable: false, heal: 0, pull: 0,
   })) as Projectile[];
+  g.items = s.it.map((d) => ({ id: d.id, kind: d.k, x: d.x, y: d.y, vx: 0, vy: 0, age: d.ag, life: 900, grounded: !!d.gr, r: 15 })) as Item[];
   g.particles = s.pt.map((d) => {
     const p = { k: d.k, x: d.x, y: d.y, vx: d.vx, vy: d.vy, life: d.l, max: d.m, size: d.s, col: d.c, grav: d.g, rot: d.ro } as Particle;
     if ('pts' in d && d.pts) p.pts = d.pts as number[];

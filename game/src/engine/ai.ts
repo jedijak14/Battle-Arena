@@ -1,7 +1,7 @@
 // CPU opponents. Produces the same Controls a human would, so all game rules apply equally.
 import type { Game } from './game';
 import type { Fighter } from './fighter';
-import { emptyControls, type Controls } from './types';
+import { emptyControls, type Controls, type Item } from './types';
 import { clamp, rnd, sign } from './util';
 
 interface Plan { frames: number; x: number; y: number; cx: number; cy: number; attack?: boolean; special?: boolean; jump?: boolean; shield?: boolean; grab?: boolean }
@@ -81,6 +81,22 @@ export class AI {
     }
 
     if (!t) { c.x = sign(cx - f.x) * (Math.abs(cx - f.x) > 40 ? 1 : 0); return c; }
+
+    // ---- item pickup: grab a nearby useful pickup while grounded and neutral
+    if (f.grounded && g.items.length && (f.state === 'idle' || f.state === 'walk' || f.state === 'run') && Math.random() < 0.35) {
+      let best: Item | null = null, bd2 = 1e9;
+      for (const it of g.items) {
+        const useful = it.kind === 'heart' ? f.percent > 35 : it.kind === 'surge' ? f.surge < 100 : true;
+        if (!useful) continue;
+        const d = Math.abs(it.x - f.x) + Math.abs(it.y - f.y) * 0.5;
+        if (d < bd2 && Math.abs(it.x - f.x) < 230) { bd2 = d; best = it; }
+      }
+      if (best) {
+        c.x = Math.abs(best.x - f.x) > 24 ? sign(best.x - f.x) : 0;
+        if (best.y < f.y - 60 && Math.abs(best.x - f.x) < 60 && this.jumpT-- <= 0) { c.jump = true; this.jumpT = 25; }
+        this.plan = null; return c;
+      }
+    }
 
     // ---- Skyforge Surge: unleash the super when charged and a foe is in range
     if (f.surge >= 100 && this.level >= 2 && f.grounded && f.state !== 'attack' && Math.hypot(t.x - f.x, t.y - f.y) < 240 && Math.random() < 0.04) {

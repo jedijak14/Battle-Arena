@@ -28,13 +28,13 @@ const defaultSlots = (): PlayerSlot[] => [
 export default function App() {
   const [screen, setScreen] = useState<Screen>('intro');
   const [slots, setSlots] = useState<PlayerSlot[]>(defaultSlots);
-  const [cfg, setCfg] = useState<MatchConfig>({ mode: 'stock', stocks: 3, minutes: 3, stage: 0, slots: defaultSlots(), hazards: true });
+  const [cfg, setCfg] = useState<MatchConfig>({ mode: 'stock', stocks: 3, minutes: 3, stage: 0, slots: defaultSlots(), hazards: true, items: true });
   const [results, setResults] = useState<FighterResult[]>([]);
   const [matchKey, setMatchKey] = useState(0);
   // online state
   const ol = useOnline();
   const [onlineDevice, setOnlineDevice] = useState(localDevice);
-  const [onlineCfg, setOnlineCfg] = useState<MatchConfig>({ mode: 'stock', stocks: 3, minutes: 3, stage: 0, slots: [], hazards: true });
+  const [onlineCfg, setOnlineCfg] = useState<MatchConfig>({ mode: 'stock', stocks: 3, minutes: 3, stage: 0, slots: [], hazards: true, items: true });
   const [netMatchKey, setNetMatchKey] = useState(0);
   useEffect(() => { if (ol.phase === 'vs') setNetMatchKey((k) => k + 1); }, [ol.phase]);
   const [reduceMotion, setReduceMotion] = useState(getSettings().reduceMotion);

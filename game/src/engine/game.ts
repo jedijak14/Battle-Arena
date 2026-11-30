@@ -5,7 +5,7 @@ import { STAGE_DEFS, type Stage } from './stages';
 import { AI } from './ai';
 import { audio } from './audio';
 import { getSettings } from './settings';
-import { emptyControls, type Controls, type FighterResult, type FxKind, type MatchConfig, type Projectile } from './types';
+import { emptyControls, type Controls, type FighterResult, type FxKind, type Item, type ItemKind, type MatchConfig, type Projectile } from './types';
 import { clamp, lerp, rnd, sign, TAU } from './util';
 import type { Skel } from './pose';
 
@@ -24,10 +24,13 @@ const FX_COL: Record<FxKind, string[]> = {
   slash: ['#ffffff', '#cfeaff'], blunt: ['#fff0c0', '#ffd27a'], fire: ['#ffd23a', '#ff6a1a'], elec: ['#ffffff', '#5ef2ff'],
   nature: ['#d8ff9a', '#6ad04a'], shadow: ['#e8d8ff', '#7a4fd0'], wind: ['#e8fffb', '#7affea'], magic: ['#ffffff', '#c09aff'],
 };
+export const ITEM_COL: Record<ItemKind, string> = { heart: '#ff5a7a', surge: '#ffd23a', speed: '#4aff8a', star: '#fff0a0' };
+export const ITEM_LABEL: Record<ItemKind, string> = { heart: 'HEAL', surge: 'SURGE +50', speed: 'SPEED', star: 'STAR POWER' };
 
 export class Game {
   stage: Stage; cfg: MatchConfig;
   fighters: Fighter[] = []; projs: Projectile[] = []; particles: Particle[] = [];
+  items: Item[] = []; itemT = 0; iid = 0;
   ais: (AI | null)[] = []; controllers: (() => Controls)[] = [];
   time = 0; freezeMax = 0; slowT = 0; slowTog = false; shakeAmt = 0; flashCol = '#fff'; flashA = 0; zoomPunch = 0;
   countdown = 0; over = false; endT = 0; winner = -1; paused = false; suddenDeath = false;
@@ -130,18 +133,16 @@ export class Game {
     if (!this.cfg.hazards) { this.stage.hazards = []; this.stage.warn = []; this.stage.wind = null; }
     const live = this.countdown <= 0 && !this.over;
     for (const f of this.fighters) {
-      let ctl = emptyControls();
-      if (live || (this.over && f.cpu === false && false)) ctl = this.controlsFor(f);
-      else if (this.over) ctl = emptyControls();
+      const ctl = live ? this.controlsFor(f) : emptyControls();
       f.update(this, ctl);
     }
-    if (live || this.over) this.resolveHits();
+    if (live) this.resolveHits(); // no new hits once the match is over
     this.updateProjectiles();
     this.hazards();
+    if (live) this.updateItems();
     this.checkKOs();
     this.updateFx();
     this.matchFlow();
-    if (this.cfg.mode === 'training') for (const f of this.fighters) if (!f.cpu) { /* keep stocks */ }
   }
 
   private controlsFor(f: Fighter): Controls {
@@ -199,6 +200,7 @@ export class Game {
 
   /** Apply a hit. Returns true if it connected. */
   hit(att: Fighter | null, v: Fighter, s: HitSpec): boolean {
+    if (this.over) return false; // freeze all damage after GAME! so stats / the winner can't change
     if (!s.force && !v.hittable()) return false;
     if (v.isCountering() && !s.force) {
       v.triggerCounter(this, att); v.hitstop = 10; if (att) att.hitstop = 14;
@@ -313,7 +315,7 @@ export class Game {
         if (last !== undefined && !(p.rehit && p.age - last >= p.rehit)) continue;
         if (!this.hitsFighter(p.x, p.y, p.r, v)) continue;
         if (v.reflectT > 0 && p.reflectable) {
-          p.owner = v.idx; p.vx = -p.vx * 1.25; p.vy *= 1.25; p.dmg *= 1.4; p.face = (-p.face) as 1 | -1; p.hitMap = {}; p.age = Math.min(p.age, p.life - 40);
+          p.owner = v.idx; p.vx = -p.vx * 1.25; p.vy *= 1.25; p.dmg *= 1.4; p.face = (-p.face) as 1 | -1; p.follow = false; p.hitMap = {}; p.age = Math.min(p.age, p.life - 40);
           this.ring(p.x, p.y, '#c0f0ff', 50, 14); this.star(p.x, p.y, '#fff', 40); this.snd('parry'); this.say('REFLECT!', 24); break;
         }
         if (!v.hittable() && v.state !== 'shield') continue;
@@ -327,10 +329,58 @@ export class Game {
     this.projs = this.projs.filter((p) => !p.dead);
   }
 
+  // ------------------------------------------------------------------ items (battlefield pickups)
+  get itemsEnabled() { return (this.cfg.items ?? true) && this.cfg.mode !== 'training' && !this.suddenDeath; }
+
+  private spawnItem() {
+    const main = this.stage.solids[0];
+    const roll = Math.random();
+    const kind: ItemKind = roll < 0.32 ? 'heart' : roll < 0.62 ? 'surge' : roll < 0.88 ? 'speed' : 'star';
+    const x = rnd(main.x + 50, main.x + main.w - 50);
+    const it: Item = { id: ++this.iid, kind, x, y: main.y - 300, vx: rnd(-0.4, 0.4), vy: 0, age: 0, life: 900, grounded: false, r: 15 };
+    this.items.push(it);
+    this.ring(x, it.y, ITEM_COL[kind], 30, 20); this.snd('warp', 0.4);
+  }
+
+  private updateItems() {
+    if (!this.itemsEnabled) { if (this.items.length) this.items = []; return; }
+    this.itemT++;
+    if (this.itemT >= 420 && this.items.length < 3) { this.itemT = 0; this.spawnItem(); }
+    const st = this.stage;
+    for (const it of this.items) {
+      it.age++;
+      if (!it.grounded) {
+        it.vy = Math.min(it.vy + 0.35, 7); it.x += it.vx; it.y += it.vy;
+        for (const s of st.solids) if (it.x > s.x && it.x < s.x + s.w && it.y + it.r >= s.y && it.y < s.y + s.h) { it.y = s.y - it.r; it.vy = 0; it.vx = 0; it.grounded = true; this.dust(it.x, s.y, 1, 1); break; }
+        if (!it.grounded) for (const p of st.plats) if (p.active && Math.abs(it.x - p.x) <= p.w / 2 && it.vy >= 0 && it.y + it.r >= p.y && it.y < p.y + 10) { it.y = p.y - it.r; it.vy = 0; it.vx = 0; it.grounded = true; break; }
+        if (it.y > st.blast.b + 60) it.age = it.life; // fell past the blast zone
+      }
+      if (it.age >= it.life) continue;
+      for (const f of this.fighters) {
+        if (!f.alive || f.state === 'dead' || f.state === 'respawn') continue;
+        if (Math.abs(f.x - it.x) < f.w * 0.5 + it.r && Math.abs((f.y - f.h * 0.5) - it.y) < f.h * 0.5 + it.r) { this.pickup(f, it); it.age = it.life; break; }
+      }
+    }
+    this.items = this.items.filter((it) => it.age < it.life);
+  }
+
+  private pickup(f: Fighter, it: Item) {
+    const col = ITEM_COL[it.kind];
+    switch (it.kind) {
+      case 'heart': f.percent = Math.max(0, f.percent - 30); this.snd('heal'); break;
+      case 'surge': f.surge = Math.min(100, f.surge + 50); this.snd('charge'); break;
+      case 'speed': f.speedT = 360; this.snd('warp'); break;
+      case 'star': f.starT = 300; this.snd('magic'); this.say('STAR POWER!', 50); break;
+    }
+    this.burst(it.x, it.y, col, 18, 5, 4, 24, true); this.ring(it.x, it.y, col, 46, 16); this.star(it.x, it.y, '#ffffff', 30);
+    this.training.lastMove = ITEM_LABEL[it.kind];
+  }
+
   // ------------------------------------------------------------------ KO / respawn / flow
   private checkKOs() {
     const b = this.stage.blast;
     for (const f of this.fighters) {
+      if (this.over && f.idx === this.winner) continue; // the winner can't be KO'd during the victory sequence
       if (f.alive && f.state !== 'dead' && (f.x < b.l || f.x > b.r || f.y < b.t || f.y > b.b)) this.ko(f);
       if (!f.alive && f.state === 'dead' && f.respT <= 0 && !this.over) {
         if ((this.cfg.mode !== 'stock' && !this.suddenDeath) || f.stocks > 0) f.startRespawn(this);
@@ -391,7 +441,7 @@ export class Game {
   }
   private enterSuddenDeath() {
     this.suddenDeath = true; this.over = false; this.endT = 0; this.winner = -1;
-    this.projs = []; this.particles = []; this.hzHit = {};
+    this.projs = []; this.particles = []; this.items = []; this.itemT = 0; this.hzHit = {};
     const sp = this.stage.spawns;
     this.fighters.forEach((f, i) => {
       const s = sp[i % sp.length];
@@ -418,7 +468,7 @@ export class Game {
   resetTraining() {
     const sp = this.stage.spawns;
     this.fighters.forEach((f, i) => { f.reset(sp[i % sp.length].x * (i % 2 ? 1 : -1), 0, i % 2 ? -1 : 1); f.state = 'idle'; f.grounded = true; f.ground = { solid: this.stage.solids[0] }; f.comboHits = 0; f.gauge = 0; f.surge = 100; });
-    this.projs = []; this.training.lastDmg = 0;
+    this.projs = []; this.items = []; this.training.lastDmg = 0;
   }
   setPercent(p: number) { for (const f of this.fighters) f.percent = p; }
 

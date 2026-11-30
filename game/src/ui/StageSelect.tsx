@@ -53,6 +53,7 @@ export function StageSelect({ cfg, setCfg, onBack, onStart }: Props) {
               </>
             )}
             <button className={`btn ${cfg.hazards ? 'btn-red' : 'btn-ghost'}`} onClick={() => setCfg({ ...cfg, hazards: !cfg.hazards })}>Stage hazards: {cfg.hazards ? 'ON' : 'OFF'}</button>
+            {!training && <button className={`btn ${(cfg.items ?? true) ? 'btn-green' : 'btn-ghost'}`} onClick={() => { audio.sfx('select'); setCfg({ ...cfg, items: !(cfg.items ?? true) }); }}>Battlefield items: {(cfg.items ?? true) ? 'ON' : 'OFF'}</button>}
             <button className="btn btn-blue" onClick={() => { audio.sfx('confirm'); setCfg({ ...cfg, stage: Math.floor(Math.random() * STAGE_DEFS.length) }); }}><DiceIcon size={17} /> Random stage</button>
             <div className="mt-1 rounded-xl bg-black/25 p-3 text-xs text-indigo-100/90">
               <div className="font-bold text-amber-200">{STAGE_DEFS[cfg.stage].name}</div>

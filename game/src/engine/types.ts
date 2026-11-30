@@ -95,6 +95,14 @@ export interface CharDef {
 
 export interface StageHazardBox { x: number; y: number; w: number; h: number; dmg: number; bkb: number; ks: number; ang: number; id: number; col: string }
 
+// Battlefield pickups. The host simulates them; guests render from snapshots.
+export type ItemKind = 'heart' | 'surge' | 'speed' | 'star';
+export interface Item {
+  id: number; kind: ItemKind;
+  x: number; y: number; vx: number; vy: number;
+  age: number; life: number; grounded: boolean; r: number;
+}
+
 export interface PlayerSlot {
   kind: 'off' | 'human' | 'cpu';
   device: string; // 'kb1' | 'kb2' | 'pad0'.. | 'touch'
@@ -109,5 +117,6 @@ export interface MatchConfig {
   stage: number;
   slots: PlayerSlot[];
   hazards: boolean;
+  items?: boolean; // battlefield pickups (default: on for stock/time, off for training)
 }
 export interface FighterResult { idx: number; name: string; char: number; kos: number; falls: number; dmgDealt: number; stocks: number; winner: boolean; cpu: boolean }

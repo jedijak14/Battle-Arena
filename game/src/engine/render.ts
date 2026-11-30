@@ -1,5 +1,5 @@
 // Canvas renderer: stage, fighters, projectiles, particles, HUD and UI preview helpers.
-import type { Game } from './game';
+import { ITEM_COL, type Game } from './game';
 import { Fighter } from './fighter';
 import { ROSTER } from './characters';
 import { STAGE_DEFS, type Plat, type Stage } from './stages';
@@ -154,6 +154,22 @@ function drawFighterFx(c: CanvasRenderingContext2D, f: Fighter, g: Game) {
     const a = 0.25 + 0.12 * Math.sin(t * 0.2);
     c.fillStyle = rgba(f.armorT > 0 ? '#ffd27a' : f.char.rig.pal.glow, a); c.beginPath(); c.ellipse(f.x, cy, f.w * 0.9, f.h * 0.62, 0, 0, TAU); c.fill(); c.restore();
   }
+  // item buffs: Starman gold aura + orbiting sparkles, Speed Boot green streaks
+  if (f.starT > 0) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const pulse = 0.5 + 0.5 * Math.sin(t * 0.3), R = 52 + pulse * 10;
+    const gr = c.createRadialGradient(f.x, cy, 0, f.x, cy, R);
+    gr.addColorStop(0, rgba('#fff0a0', 0.42)); gr.addColorStop(1, rgba('#ffd23a', 0));
+    c.fillStyle = gr; c.beginPath(); c.arc(f.x, cy, R, 0, TAU); c.fill();
+    c.strokeStyle = rgba('#fff0a0', 0.6 + 0.3 * pulse); c.lineWidth = 2.5; c.beginPath(); c.arc(f.x, cy, 40 + pulse * 6, 0, TAU); c.stroke();
+    for (let i = 0; i < 3; i++) { const a = t * 0.12 + i * TAU / 3; c.fillStyle = rgba('#ffffff', 0.85); c.beginPath(); c.arc(f.x + Math.cos(a) * 44, cy + Math.sin(a) * 30, 3, 0, TAU); c.fill(); }
+    c.restore();
+  }
+  if (f.speedT > 0) {
+    c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = rgba('#4aff8a', 0.55); c.lineWidth = 2.5; c.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { const ox = -f.facing * (16 + i * 9), yy = cy - 16 + i * 13; c.beginPath(); c.moveTo(f.x + ox, yy); c.lineTo(f.x + ox - f.facing * 13, yy); c.stroke(); }
+    c.restore();
+  }
   // Skyforge Surge: pulsing aura when charged, big elemental glow while unleashing
   const surging = f.state === 'attack' && f.moveKey === 'surge';
   if (f.surge >= 100 || surging) {
@@ -191,6 +207,34 @@ function drawFighterFx(c: CanvasRenderingContext2D, f: Fighter, g: Game) {
     const label = 'SURGE READY', w = c.measureText(label).width + 12;
     c.globalAlpha = pulse; c.fillStyle = f.char.rig.pal.glow; rr(c, tx - w / 2, ty - 7, w, 14, 7); c.fill();
     c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#16121f'; c.fillText(label, tx, ty + 0.5); c.restore();
+  }
+}
+
+// ------------------------------------------------------------------ items
+function drawItems(c: CanvasRenderingContext2D, g: Game) {
+  const t = g.time;
+  for (const it of g.items) {
+    const col = ITEM_COL[it.kind];
+    const bob = it.grounded ? Math.sin(t * 0.08 + it.id) * 3 : 0;
+    const fade = it.age < 16 ? it.age / 16 : it.age > it.life - 120 ? (Math.floor(t / 6) % 2 ? 0.35 : 1) : 1;
+    const x = it.x, y = it.y + bob;
+    c.save(); c.globalAlpha = fade;
+    c.globalCompositeOperation = 'lighter';
+    const gr = c.createRadialGradient(x, y, 0, x, y, 30);
+    gr.addColorStop(0, rgba(col, 0.5)); gr.addColorStop(1, rgba(col, 0));
+    c.fillStyle = gr; c.beginPath(); c.arc(x, y, 30, 0, TAU); c.fill();
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = 'rgba(22,18,31,0.88)'; c.beginPath(); c.arc(x, y, 14, 0, TAU); c.fill();
+    c.strokeStyle = col; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = rgba(col, 0.22); c.beginPath(); c.arc(x, y, 12, 0, TAU); c.fill();
+    c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2.2; c.lineJoin = 'round'; c.lineCap = 'round';
+    switch (it.kind) {
+      case 'heart': c.beginPath(); c.moveTo(x, y + 6); c.bezierCurveTo(x - 9, y - 1, x - 6, y - 8, x, y - 3); c.bezierCurveTo(x + 6, y - 8, x + 9, y - 1, x, y + 6); c.fill(); break;
+      case 'surge': c.beginPath(); c.moveTo(x + 3, y - 8); c.lineTo(x - 4, y + 1); c.lineTo(x, y + 1); c.lineTo(x - 3, y + 8); c.lineTo(x + 4, y - 1); c.lineTo(x, y - 1); c.closePath(); c.fill(); break;
+      case 'speed': c.beginPath(); c.moveTo(x - 6, y - 6); c.lineTo(x, y); c.lineTo(x - 6, y + 6); c.moveTo(x + 1, y - 6); c.lineTo(x + 7, y); c.lineTo(x + 1, y + 6); c.stroke(); break;
+      case 'star': c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3.5 : 8; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (i) c.lineTo(px, py); else c.moveTo(px, py); } c.closePath(); c.fill(); break;
+    }
+    c.restore();
   }
 }
 
@@ -321,6 +365,7 @@ export function renderGame(c: CanvasRenderingContext2D, g: Game, W: number, H: n
   // ground shadows
   for (const f of g.fighters) if (f.alive && f.grounded) { c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(f.x, f.y + 2, f.w * 0.55, 5, 0, 0, TAU); c.fill(); }
   drawParticlesBehind(c, g);
+  drawItems(c, g);
   for (const f of g.fighters) drawFighter(c, f, g);
   for (const f of g.fighters) drawFighterFx(c, f, g);
   for (const p of g.projs) drawProj(c, p, g);

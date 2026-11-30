@@ -2,9 +2,10 @@
 
 A canvas platform fighter (Smash-style) with **eighteen original fighters**,
 thirteen hazard stages, **Skyforge Surge supers**, **sudden-death tie-breakers**,
-**alternate costumes**, stock / time / training modes, **online 1-on-1 play**, a
-voiced **SSBU-style announcer**, keyboard + gamepad + touch input, and a procedural
-WebAudio soundtrack. The source lives in [`game/`](game/).
+**alternate costumes**, **battlefield items**, stock / time / training modes,
+**online 1-on-1 play**, a voiced **SSBU-style announcer**, keyboard + gamepad +
+touch input, and a procedural WebAudio soundtrack. The source lives in
+[`game/`](game/).
 
 ## Run it
 
@@ -61,6 +62,12 @@ host's pause freezes both sides. Rematch instantly from the results screen.
 - **Alternate costumes** — six palette-swapped colors per fighter, chosen on the
   select screen and synced online. Implemented as a draw-time hue/saturation
   shift, so the rig art (and its black outlines) is untouched.
+- **Battlefield items** — pickups drop onto the stage during Stock & Time matches
+  (toggle in Stage & Rules, synced online). Walk over one to grab it: **Heart**
+  heals 30%, **Surge Cell** adds +50 surge meter, **Speed Boot** boosts movement
+  for 6s, and **Star** grants 5s of invincibility with a gold aura. The CPU
+  seeks useful items too. Items are host-simulated and snapshot-synced, and are
+  disabled in Training and Sudden Death.
 - **Eighteen fighters** — Sol, Brannoc, Zephyra, Orin, Gorrum, Thistle, Jinx,
   Dynamo, Morrow, Cinder, Frost (ice zoner), Vex (hex witch), Piper (bard) and
   Talon (sky hunter), plus **Talos** (bronze automaton tank with super armour
