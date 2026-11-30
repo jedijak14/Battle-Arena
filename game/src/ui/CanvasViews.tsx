@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { drawCharPreview, drawStageThumb } from '../engine/render';
+import { drawCharPreview, drawPortrait, drawStageThumb } from '../engine/render';
 
 interface CharCanvasProps { ci: number; w: number; h: number; anim?: string; moveKey?: string; halo?: string | null; animate?: boolean; scale?: number; className?: string }
 export function CharCanvas({ ci, w, h, anim = 'idle', moveKey = 'jab1', halo = null, animate = true, scale = 1, className }: CharCanvasProps) {
@@ -15,6 +15,19 @@ export function CharCanvas({ ci, w, h, anim = 'idle', moveKey = 'jab1', halo = n
     return () => cancelAnimationFrame(raf);
   }, [ci, w, h, anim, moveKey, halo, animate, scale]);
   return <canvas ref={ref} style={{ width: w, height: h }} className={className} />;
+}
+
+/** SSBU-style circular face portrait. */
+export function Portrait({ ci, size, ring, className }: { ci: number; size: number; ring: string; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!, dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = size * dpr; c.height = size * dpr;
+    const ctx = c.getContext('2d')!; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    drawPortrait(ctx, ci, size / 2, size / 2, size / 2 - 2, ring);
+  }, [ci, size, ring]);
+  return <canvas ref={ref} style={{ width: size, height: size }} className={className} />;
 }
 
 export function StageThumb({ si, w, h, className }: { si: number; w: number; h: number; className?: string }) {

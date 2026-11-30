@@ -206,3 +206,37 @@ export const BoltIcon = (p: IconProps) => (
     <path d="M13 2.5 4.5 13.5h6L11 21.5l8.5-11h-6z" fill="currentColor" stroke="none" />
   </Base>
 );
+
+export const GlobeIcon = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx={12} cy={12} r={8.5} />
+    <path d="M3.5 12h17M12 3.5c2.6 2.3 3.9 5.1 3.9 8.5s-1.3 6.2-3.9 8.5c-2.6-2.3-3.9-5.1-3.9-8.5s1.3-6.2 3.9-8.5Z" />
+  </Base>
+);
+
+export const CopyIcon = (p: IconProps) => (
+  <Base {...p}>
+    <rect x={8.5} y={8.5} width={11} height={11} rx={2} />
+    <path d="M5.5 14.5h-1a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1" />
+  </Base>
+);
+
+export const SearchIcon = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx={10.5} cy={10.5} r={6.5} />
+    <path d="m15.3 15.3 5.2 5.2" />
+  </Base>
+);
+
+export const WifiIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M2.5 9.5C8 4.5 16 4.5 21.5 9.5M5.5 13c3.7-3.3 9.3-3.3 13 0M8.6 16.4c2-1.7 4.8-1.7 6.8 0" />
+    <circle cx={12} cy={19.5} r={1.3} fill="currentColor" stroke="none" />
+  </Base>
+);
+
+export const LinkIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M9.5 14.5 14.5 9.5M8 12l-2.8 2.8a3.8 3.8 0 0 0 5.4 5.4L13.4 17.4M10.6 6.6l2.8-2.8a3.8 3.8 0 0 1 5.4 5.4L16 12" />
+  </Base>
+);

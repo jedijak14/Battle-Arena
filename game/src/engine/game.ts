@@ -35,6 +35,7 @@ export class Game {
   cam = { x: 0, y: -120, zoom: 0.8 };
   q = 2; pid = 0; hzHit: Record<string, number> = {};
   timeLimit = 0; onEnd: ((r: FighterResult[]) => void) | null = null; ended = false;
+  netSoundTap: ((n: string, v: number) => void) | null = null;
   training = { showBoxes: false, dummy: 'stand' as 'stand' | 'shield' | 'jump' | 'cpu' | 'attack', infiniteShield: false, lastDmg: 0, lastKb: 0, lastMove: '', frameData: true };
 
   constructor(cfg: MatchConfig, controllers: (() => Controls)[]) {
@@ -60,7 +61,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ helpers used by moves
-  snd(n: string, v = 1) { audio.sfx(n, v); }
+  snd(n: string, v = 1) { audio.sfx(n, v); this.netSoundTap?.(n, v); }
   say(text: string, t = 60) { this.announce = { text, t }; }
   shake(a: number) { if (getSettings().screenShake) this.shakeAmt = Math.max(this.shakeAmt, a); }
   flash(col: string, a: number) { this.flashCol = col; this.flashA = Math.max(this.flashA, a); }

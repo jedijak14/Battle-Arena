@@ -4,15 +4,15 @@ import { GameLogo } from './GameLogo';
 import { CharCanvas } from './CanvasViews';
 import { ROSTER } from '../engine/characters';
 import { audio } from '../engine/audio';
-import { SwordsIcon, TimerIcon, TargetIcon, GearIcon, QuestionIcon, FilmIcon, ChevronRightIcon, XIcon, KeyboardIcon, GamepadIcon, TouchIcon, BoltIcon } from './Icons';
+import { SwordsIcon, TimerIcon, TargetIcon, GearIcon, QuestionIcon, FilmIcon, ChevronRightIcon, XIcon, KeyboardIcon, GamepadIcon, TouchIcon, BoltIcon, GlobeIcon } from './Icons';
 import type { MatchConfig } from '../engine/types';
 
-interface Props { onStart: (mode: MatchConfig['mode']) => void; onSettings: () => void; onIntro: () => void }
+interface Props { onStart: (mode: MatchConfig['mode']) => void; onSettings: () => void; onIntro: () => void; onOnline: () => void }
 
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 1);
 const SHOW_MOVES = ['fsmash', 'uspec', 'sspec', 'dspec'];
 
-export function TitleScreen({ onStart, onSettings, onIntro }: Props) {
+export function TitleScreen({ onStart, onSettings, onIntro, onOnline }: Props) {
   const [phase, setPhase] = useState<'splash' | 'menu'>('splash');
   const [help, setHelp] = useState(false);
   const [showcase, setShowcase] = useState(() => Math.floor(Math.random() * ROSTER.length));
@@ -91,14 +91,21 @@ export function TitleScreen({ onStart, onSettings, onIntro }: Props) {
               <ChevronRightIcon className="mi-arrow" size={22} />
             </span>
           </button>
-          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#35d0ff', animationDelay: '120ms' }} onClick={() => go('time')}>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#35d0ff', animationDelay: '120ms' }} onClick={() => { audio.init(); audio.sfx('confirm'); onOnline(); }}>
+            <span className="mitem-in">
+              <span className="mi-icon"><GlobeIcon size={24} /></span>
+              <span><span className="mi-title block text-2xl sm:text-3xl">Online</span><span className="mi-sub block text-xs">Battle a friend · room codes & network search</span></span>
+              <ChevronRightIcon className="mi-arrow" size={22} />
+            </span>
+          </button>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#b58aff', animationDelay: '180ms' }} onClick={() => go('time')}>
             <span className="mitem-in">
               <span className="mi-icon"><TimerIcon size={24} /></span>
               <span><span className="mi-title block text-2xl sm:text-3xl">Time Battle</span><span className="mi-sub block text-xs">Most KOs before the clock hits zero</span></span>
               <ChevronRightIcon className="mi-arrow" size={22} />
             </span>
           </button>
-          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#4ade80', animationDelay: '180ms' }} onClick={() => go('training')}>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#4ade80', animationDelay: '240ms' }} onClick={() => go('training')}>
             <span className="mitem-in">
               <span className="mi-icon"><TargetIcon size={24} /></span>
               <span><span className="mi-title block text-2xl sm:text-3xl">Training</span><span className="mi-sub block text-xs">Lab combos, hitboxes & frame data</span></span>
@@ -106,7 +113,7 @@ export function TitleScreen({ onStart, onSettings, onIntro }: Props) {
             </span>
           </button>
 
-          <div className="anim-rise mt-1 grid grid-cols-3 gap-2" style={{ animationDelay: '240ms' }}>
+          <div className="anim-rise mt-1 grid grid-cols-3 gap-2" style={{ animationDelay: '300ms' }}>
             <button className="mitem mitem-sm" style={{ ['--mi-col' as string]: '#ff8a1f' }} onClick={() => { audio.init(); audio.sfx('select'); onIntro(); }}>
               <span className="mitem-in"><span className="mi-icon"><FilmIcon size={16} /></span><span className="mi-title text-sm">Intro</span></span>
             </button>
@@ -119,9 +126,9 @@ export function TitleScreen({ onStart, onSettings, onIntro }: Props) {
           </div>
         </nav>
 
-        <div className="anim-rise flex max-w-md items-center gap-2 text-white/45" style={{ animationDelay: '300ms' }}>
+        <div className="anim-rise flex max-w-md items-center gap-2 text-white/45" style={{ animationDelay: '360ms' }}>
           <BoltIcon size={14} className="text-amber-400/70" />
-          <span className="font-ui text-[11px] font-bold uppercase tracking-[0.22em]">10 original fighters · 5 hazard stages · up to 4 players</span>
+          <span className="font-ui text-[11px] font-bold uppercase tracking-[0.22em]">10 original fighters · 10 stages · online & local play</span>
         </div>
       </div>
 
@@ -154,6 +161,7 @@ function HowTo({ onClose }: { onClose: () => void }) {
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Keyboard P2</h3><p className="text-indigo-100/90">Arrows move · <kbd>,</kbd> jump · <kbd>.</kbd> attack · <kbd>/</kbd> special · <kbd>;</kbd> shield · <kbd>'</kbd> grab · <kbd>P</kbd> smash · numpad 8/4/5/6 c-stick. (All rebindable in Settings.)</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Gamepad</h3><p className="text-indigo-100/90">Press <kbd>Start</kbd> on the character screen to join. Left stick/D-pad move · flick the stick for run & smash · right stick = c-stick · A/Cross attack · B/Circle special · X/Square jump · R1 shield · R2 grab · Y/Triangle smash. Layout presets for Xbox, PlayStation & Switch Pro in Settings.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Touch</h3><p className="text-indigo-100/90">Floating analog stick on the left, Attack / Special / Jump / Shield / Grab / Smash on the right. Flick the stick fast for smash attacks, or hold the Smash button.</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-emerald-300">Online</h3><p className="text-indigo-100/90">Create a room and share the 5-character code, or find open rooms via <b>Network search</b>. Both players pick fighters live on the select screen; the host chooses stage & rules. Matches run peer-to-peer. The host's pause freezes both players; rematch instantly from the results screen.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Tech</h3><p className="text-indigo-100/90">Tap shield just before a hit to <b>parry</b>. Press shield + direction to roll / spot-dodge. Press shield in the air to air-dodge. Hold attack on smashes to charge. Press shield just before landing while tumbling to <b>tech</b>. Grab ledges, drop through soft platforms with down, fast-fall with down.</p></div>
         </div>
       </div>

@@ -7,23 +7,26 @@ import { emptyControls, type Controls, type FighterResult, type MatchConfig } fr
 import { getSettings, subscribeSettings, updateSettings } from '../engine/settings';
 import { TouchControls } from './TouchControls';
 import { useMenuNav } from './menuNav';
-import { PauseIcon, PlayIcon, RefreshIcon, XIcon } from './Icons';
+import { PauseIcon, PlayIcon, RefreshIcon, WifiIcon, XIcon } from './Icons';
+import { localDevice, online, useOnline } from '../net/online';
 
-interface Props { cfg: MatchConfig; onEnd: (r: FighterResult[]) => void; onQuit: () => void; onRestart: () => void }
+interface Props { cfg: MatchConfig; onEnd: (r: FighterResult[]) => void; onQuit: () => void; onRestart: () => void; netRole?: 'host' | 'guest' }
 
 function Slider({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (<label className="flex items-center justify-between gap-3 text-sm font-bold"><span className="w-16">{label}</span><input type="range" min={0} max={1} step={0.05} value={value} onChange={(e) => onChange(parseFloat(e.target.value))} className="flex-1" /><span className="w-9 text-right text-amber-300">{Math.round(value * 100)}</span></label>);
 }
 
-export function MatchScreen({ cfg, onEnd, onQuit, onRestart }: Props) {
+export function MatchScreen({ cfg, onEnd, onQuit, onRestart, netRole }: Props) {
   const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<Game | null>(null);
   const [paused, setPaused] = useState(false);
   const [, force] = useState(0);
   const [portrait, setPortrait] = useState(window.innerHeight > window.innerWidth);
   const [st, setSt] = useState(getSettings());
+  const ol = useOnline();
   const training = cfg.mode === 'training';
-  const showTouch = cfg.slots.some((s) => s.kind === 'human' && s.device === 'touch');
+  const guestDev = netRole === 'guest' ? localDevice() : '';
+  const showTouch = netRole === 'guest' ? guestDev === 'touch' : netRole === 'host' ? cfg.slots[0]?.device === 'touch' : cfg.slots.some((s) => s.kind === 'human' && s.device === 'touch');
   const pausedRef = useRef(false);
   useMenuNav(paused);
   useEffect(() => subscribeSettings(() => setSt(getSettings())), []);
@@ -31,14 +34,20 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart }: Props) {
   const setPause = useCallback((p: boolean) => {
     pausedRef.current = p; setPaused(p);
     if (gameRef.current) gameRef.current.paused = p;
+    if (netRole === 'host') online.setPaused(p);
     audio.sfx(p ? 'select' : 'back');
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [netRole]);
 
   useEffect(() => {
-    const controllers: (() => Controls)[] = cfg.slots.map((s) => (s.kind === 'human' ? () => input.getControls(s.device) : () => emptyControls()));
+    const gDev = netRole === 'guest' ? localDevice() : '';
+    const controllers: (() => Controls)[] = cfg.slots.map((s) => (s.kind === 'human' && s.device !== 'remote' ? () => input.getControls(s.device) : () => emptyControls()));
+    if (netRole === 'host') controllers[1] = online.remoteControls;
     const game = new Game(cfg, controllers);
     gameRef.current = game;
     game.onEnd = onEnd;
+    if (netRole === 'host') game.netSoundTap = online.tapSound;
+    if (netRole === 'guest') game.fighters.forEach((f) => f.posePreview('idle', 0)); // init skeletons before first snapshot
     audio.init(); audio.startMusic(game.stage.track);
     input.captureKeys = true;
     (document.activeElement as HTMLElement | null)?.blur();
@@ -63,6 +72,7 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart }: Props) {
       }
     };
     window.addEventListener('keydown', onKey);
+    let frame = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(100, now - last); last = now;
@@ -71,11 +81,16 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart }: Props) {
         if (s && !padStart[p.index]) setPause(!pausedRef.current);
         padStart[p.index] = s;
       }
-      if (!pausedRef.current) {
+      if (netRole === 'guest') {
+        // guest: relay local input, render the host's authoritative snapshots
+        online.sendInput(input.getControls(gDev));
+        online.tickGuest(game);
+      } else if (!pausedRef.current) {
         acc += dt; let n = 0;
         while (acc >= 1000 / 60 && n < 5) { game.step(); acc -= 1000 / 60; n++; }
         if (n === 5) acc = 0;
         if (game.training.infiniteShield) for (const f of game.fighters) f.shield = 100;
+        if (netRole === 'host') { frame++; if (frame % 2 === 0) online.pushSnapshot(game); }
       }
       fpsN++; if (now - fpsT > 500) { fps = Math.round((fpsN * 1000) / (now - fpsT)); fpsN = 0; fpsT = now; }
       const dpr = canvas.width / (wrap.current?.clientWidth || canvas.width);
@@ -86,6 +101,12 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!netRole) return;
+    const t = setInterval(() => force((n) => n + 1), 1000); // refresh ping badge
+    return () => clearInterval(t);
+  }, [netRole]);
+
   const g = gameRef.current;
   const T = g?.training;
   const dummyModes: ('stand' | 'shield' | 'jump' | 'attack' | 'cpu')[] = ['stand', 'shield', 'jump', 'attack', 'cpu'];
@@ -95,6 +116,19 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart }: Props) {
       <div ref={wrap} className="relative min-h-0 flex-1">
         <canvas ref={cv} className="absolute inset-0" />
         <button className="absolute right-2 top-2 z-10 grid h-10 w-10 place-items-center rounded-xl border-2 border-[#16121f] bg-black/55 text-white/90 shadow-[0_3px_0_#16121f] hover:bg-black/75" onClick={() => setPause(true)} aria-label="Pause"><PauseIcon size={19} /></button>
+        {netRole && (
+          <div className="absolute left-2 top-2 z-10 flex items-center gap-1.5 rounded-lg border-2 border-[#16121f] bg-black/55 px-2 py-1 font-ui text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+            <WifiIcon size={13} /> {online.room?.ping ?? 0}ms · {netRole === 'host' ? 'Hosting' : 'Connected'}
+          </div>
+        )}
+        {netRole === 'guest' && ol.paused && !paused && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/55">
+            <div className="panel anim-rise p-6 text-center">
+              <div className="logo-text text-3xl">HOST PAUSED</div>
+              <div className="mt-1 text-sm text-indigo-200">Waiting for the host to resume…</div>
+            </div>
+          </div>
+        )}
         {training && !paused && (
           <div className="absolute left-2 top-[118px] z-10 flex gap-1 text-[10px] font-bold">
             <button className="rounded bg-black/55 px-2 py-1 hover:bg-black/75" onClick={() => g?.resetTraining()}>Reset (R)</button>
@@ -111,15 +145,15 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart }: Props) {
             <h2 className="logo-text mb-3 text-center text-4xl">PAUSED</h2>
             <div className={`grid gap-4 ${training ? 'sm:grid-cols-2' : ''}`}>
               <div className="grid content-start gap-2">
-                <button className="btn btn-primary" onClick={() => setPause(false)}><PlayIcon size={18} /> Resume</button>
-                <button className="btn btn-blue" onClick={() => { audio.sfx('confirm'); onRestart(); }}><RefreshIcon size={18} /> Restart</button>
+                <button className="btn btn-primary" onClick={() => setPause(false)}><PlayIcon size={18} /> {netRole === 'guest' ? 'Back to match' : 'Resume'}</button>
+                {!netRole && <button className="btn btn-blue" onClick={() => { audio.sfx('confirm'); onRestart(); }}><RefreshIcon size={18} /> Restart</button>}
                 <div className="rounded-xl bg-black/25 p-3">
                   <Slider label="Master" value={st.master} onChange={(v) => updateSettings({ master: v })} />
                   <Slider label="Music" value={st.music} onChange={(v) => updateSettings({ music: v })} />
                   <Slider label="SFX" value={st.sfx} onChange={(v) => { updateSettings({ sfx: v }); audio.sfx('hit1'); }} />
                   <button className="btn btn-ghost mt-2 w-full !py-1.5 text-xs" onClick={() => updateSettings({ showFps: !st.showFps })}>FPS counter: {st.showFps ? 'ON' : 'OFF'}</button>
                 </div>
-                <button data-back className="btn btn-red" onClick={() => { audio.sfx('back'); onQuit(); }}><XIcon size={18} /> Quit to Menu</button>
+                <button data-back className="btn btn-red" onClick={() => { audio.sfx('back'); onQuit(); }}><XIcon size={18} /> {netRole ? 'Leave match' : 'Quit to Menu'}</button>
               </div>
               {training && T && g && (
                 <div className="grid content-start gap-2 rounded-xl bg-black/25 p-3">

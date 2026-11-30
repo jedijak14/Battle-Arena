@@ -152,6 +152,10 @@ button:focus, [data-nav]:focus { outline: 3px solid var(--gold); outline-offset:
 .pop { animation: pop 0.4s ease-out both; }
 .anim-slam { animation: slam 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 .anim-rise { animation: riseIn 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes slideL { 0% { opacity: 0; transform: translateX(-70vw) skewX(6deg); } 70% { opacity: 1; transform: translateX(14px) skewX(-2deg); } 100% { transform: none; } }
+@keyframes slideR { 0% { opacity: 0; transform: translateX(70vw) skewX(-6deg); } 70% { opacity: 1; transform: translateX(-14px) skewX(2deg); } 100% { transform: none; } }
+.anim-slideL { animation: slideL 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+.anim-slideR { animation: slideR 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 .anim-fade { animation: fadein 0.4s ease-out both; }
 .press-pulse { animation: presspulse 1.5s ease-in-out infinite; }
 

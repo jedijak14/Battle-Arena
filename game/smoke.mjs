@@ -33,6 +33,14 @@ w.Element.prototype.scrollIntoView = function () {};
 globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} };
 w.ResizeObserver = globalThis.ResizeObserver;
 
+// ---- offline WebSocket stub (network libs must degrade gracefully) ---------
+class FakeWS {
+  constructor(url) { this.url = url; this.readyState = 0; setTimeout(() => { this.readyState = 3; this.onerror && this.onerror(new Error('offline stub')); this.onclose && this.onclose({ code: 1006 }); }, 5); }
+  send() {}
+  close() { this.readyState = 3; this.onclose && this.onclose({ code: 1000 }); }
+}
+w.WebSocket = globalThis.WebSocket = FakeWS;
+
 // ---- manual rAF pump -----------------------------------------------------
 let rafQ = new Map(), rafId = 0, fakeTime = performance.now();
 const pump = (frames = 1) => {
@@ -138,6 +146,47 @@ if (!findBtn(/How to/i)) await key('Enter');
 await click(findBtn(/How to/i));
 assert(/HOW TO PLAY/.test(text()), 'how-to modal');
 await click(findBtn(/Close|✕/i) || [...document.querySelectorAll('[data-back]')][0]);
+
+// 7. online lobby renders + degrades gracefully without network
+console.log('▶ online lobby');
+if (!findBtn(/Online/i)) await key('Enter');
+await click(findBtn(/^Online/));
+assert(/ONLINE BATTLE/.test(text()), 'online screen mounted');
+assert(/Create a room/i.test(text()) && /Join by code/i.test(text()) && /Network search/i.test(text()), 'create / join / search panels present');
+await tick(120);
+assert(/Codes only|Directory online/.test(text()), 'directory status shown (graceful offline fallback)');
+await click(findBtn(/Menu/i));
+assert(/Press Start|Tap to Start|Versus/i.test(text()), 'back to title from online lobby');
+
+// 8. netcode: host sim → snapshot → guest apply → render, on every stage
+console.log('▶ netcode snapshot round-trip (all stages)');
+const { Game } = await server.ssrLoadModule('/src/engine/game.ts');
+const { takeSnap, applySnap } = await server.ssrLoadModule('/src/net/snapshot.ts');
+const { renderGame } = await server.ssrLoadModule('/src/engine/render.ts');
+const { STAGE_DEFS } = await server.ssrLoadModule('/src/engine/stages.ts');
+const { emptyControls } = await server.ssrLoadModule('/src/engine/types.ts');
+const mkCfg = (stage) => ({ mode: 'stock', stocks: 3, minutes: 3, stage, hazards: true, slots: [
+  { kind: 'human', device: 'kb1', char: stage % 10, level: 2, name: 'P1' },
+  { kind: 'human', device: 'kb2', char: (stage + 3) % 10, level: 2, name: 'P2' },
+  { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
+  { kind: 'off', device: '', char: 0, level: 2, name: 'P4' },
+]});
+const nctx = makeCtx({ width: 800, height: 600 });
+for (let si = 0; si < STAGE_DEFS.length; si++) {
+  let host;
+  const ctl = () => ({ ...emptyControls(), x: Math.sin(host.time * 0.05), y: host.time % 70 < 4 ? 1 : 0, attack: host.time % 40 < 3, special: host.time % 90 < 3, jump: host.time % 50 < 2 });
+  host = new Game(mkCfg(si), [ctl, () => emptyControls()]);
+  for (let f = 0; f < 260; f++) host.step();
+  renderGame(nctx, host, 800, 600, 1, 0); // host render (drawBg + drawDeco + hazards)
+  const snap = JSON.parse(JSON.stringify(takeSnap(host, [['hit1', 1]])));
+  const guest = new Game(mkCfg(si), [() => emptyControls(), () => emptyControls()]);
+  guest.fighters.forEach((f) => f.posePreview('idle', 0));
+  applySnap(guest, snap, 1);
+  applySnap(guest, snap, 0.5); // smoothed path too
+  renderGame(nctx, guest, 800, 600, 1, 0);
+  const dx = Math.abs(guest.fighters[0].x - host.fighters[0].x);
+  assert(dx < 2 && guest.fighters[0].percent === host.fighters[0].percent, `stage ${si + 1} ${STAGE_DEFS[si].name}: sim → snap → guest render`);
+}
 
 await server.close();
 if (errors.length) { console.error('\n✗ runtime errors:\n' + errors.join('\n')); process.exit(1); }

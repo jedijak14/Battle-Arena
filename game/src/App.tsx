@@ -6,13 +6,15 @@ import { StageSelect } from './ui/StageSelect';
 import { MatchScreen } from './ui/MatchScreen';
 import { Results } from './ui/Results';
 import { SettingsScreen } from './ui/SettingsScreen';
+import { OnlineScreen } from './ui/OnlineScreen';
+import { OnlineWaiting, VsSplash } from './ui/VsSplash';
 import { useMenuNav } from './ui/menuNav';
 import { input } from './engine/input';
 import { audio } from './engine/audio';
-import { ROSTER } from './engine/characters';
+import { localDevice, online, useOnline } from './net/online';
 import type { FighterResult, MatchConfig, PlayerSlot } from './engine/types';
 
-type Screen = 'intro' | 'title' | 'select' | 'stage' | 'match' | 'results' | 'settings';
+type Screen = 'intro' | 'title' | 'online' | 'select' | 'stage' | 'match' | 'results' | 'settings';
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 1);
 
 const defaultSlots = (): PlayerSlot[] => [
@@ -28,9 +30,29 @@ export default function App() {
   const [cfg, setCfg] = useState<MatchConfig>({ mode: 'stock', stocks: 3, minutes: 3, stage: 0, slots: defaultSlots(), hazards: true });
   const [results, setResults] = useState<FighterResult[]>([]);
   const [matchKey, setMatchKey] = useState(0);
-  useMenuNav(screen !== 'match' && screen !== 'intro');
+  // online state
+  const ol = useOnline();
+  const [onlineDevice, setOnlineDevice] = useState(localDevice);
+  const [onlineCfg, setOnlineCfg] = useState<MatchConfig>({ mode: 'stock', stocks: 3, minutes: 3, stage: 0, slots: [], hazards: true });
+  const [netMatchKey, setNetMatchKey] = useState(0);
+  useEffect(() => { if (ol.phase === 'vs') setNetMatchKey((k) => k + 1); }, [ol.phase]);
+
+  const netSlots: PlayerSlot[] = [
+    { kind: 'human', device: onlineDevice, char: ol.myChar, level: 2, name: 'P1' },
+    { kind: 'human', device: 'remote', char: ol.remoteChar, level: 2, name: ol.oppName },
+  ];
+  const netCfg: MatchConfig = ol.cfg ?? { ...onlineCfg, slots: netSlots };
+
+  const inNetMatch = ol.phase === 'match' || ol.phase === 'vs';
+  useMenuNav(screen !== 'match' && screen !== 'intro' && !inNetMatch);
   useEffect(() => { input.attach(); }, []);
-  useEffect(() => { if (screen !== 'match') { if (screen === 'title' || screen === 'select' || screen === 'stage') { audio.startMusic(screen === 'title' ? 4 : 5); } } }, [screen]);
+  useEffect(() => {
+    if (ol.active) {
+      if (ol.phase === 'select' || ol.phase === 'stage' || ol.phase === 'results' || ol.phase === 'waiting') audio.startMusic(5);
+      return;
+    }
+    if (screen !== 'match') { if (screen === 'title' || screen === 'select' || screen === 'stage' || screen === 'online') audio.startMusic(screen === 'title' ? 4 : 5); }
+  }, [screen, ol.phase, ol.active]);
 
   const start = useCallback((mode: MatchConfig['mode']) => {
     let s = slots;
@@ -43,17 +65,47 @@ export default function App() {
     const finalSlots = cfg.mode === 'training' ? named.map((s, i) => (i > 1 ? { ...s, kind: 'off' as const } : s)) : named;
     setCfg({ ...cfg, slots: finalSlots }); setMatchKey((k) => k + 1); setScreen('match');
   };
-  const cfgWithSlots: MatchConfig = { ...cfg, slots: cfg.slots };
-  void ROSTER;
 
+  const leaveOnline = () => { online.leave(); setScreen('title'); };
+
+  // ---------------------------------------------------------------- online tree
+  if (ol.active) {
+    return (
+      <div className="fixed inset-0 overflow-hidden bg-[#0b0820]">
+        {ol.phase === 'waiting' && <OnlineScreen onBack={() => setScreen('title')} />}
+        {ol.phase === 'select' && (
+          <CharSelect
+            slots={netSlots} setSlots={(s) => setOnlineDevice(s[0].device)} mode="stock"
+            onBack={() => online.leave()} onNext={() => online.goStage()}
+            online={{ myChar: ol.myChar, remoteChar: ol.remoteChar, oppName: ol.oppName, isHost: ol.isHost, onPick: (ci) => online.pick(ci) }}
+          />
+        )}
+        {ol.phase === 'stage' && (ol.isHost
+          ? <StageSelect cfg={onlineCfg} setCfg={setOnlineCfg} onBack={() => online.toSelect()} onStart={() => online.startMatch({ ...onlineCfg, slots: netSlots })} />
+          : <OnlineWaiting />)}
+        {ol.phase === 'vs' && <VsSplash />}
+        {ol.phase === 'match' && ol.cfg && (
+          <MatchScreen key={netMatchKey} cfg={netCfg} netRole={ol.isHost ? 'host' : 'guest'}
+            onEnd={(r) => online.finishMatch(r)} onQuit={leaveOnline} onRestart={() => { /* online: rematch from results */ }} />
+        )}
+        {ol.phase === 'results' && ol.results && (
+          <Results results={ol.results} cfg={netCfg} onlineGuest={!ol.isHost}
+            onRematch={() => online.requestRematch()} onSelect={() => online.toSelect()} onMenu={leaveOnline} />
+        )}
+      </div>
+    );
+  }
+
+  // ---------------------------------------------------------------- local tree
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#0b0820]">
       {screen === 'intro' && <Intro onDone={() => setScreen('title')} />}
-      {screen === 'title' && <TitleScreen onStart={start} onSettings={() => setScreen('settings')} onIntro={() => setScreen('intro')} />}
+      {screen === 'title' && <TitleScreen onStart={start} onSettings={() => setScreen('settings')} onIntro={() => setScreen('intro')} onOnline={() => setScreen('online')} />}
+      {screen === 'online' && <OnlineScreen onBack={() => setScreen('title')} />}
       {screen === 'settings' && <SettingsScreen onBack={() => setScreen('title')} />}
       {screen === 'select' && <CharSelect slots={slots} setSlots={setSlots} mode={cfg.mode} onBack={() => setScreen('title')} onNext={() => setScreen('stage')} />}
       {screen === 'stage' && <StageSelect cfg={cfg} setCfg={setCfg} onBack={() => setScreen('select')} onStart={begin} />}
-      {screen === 'match' && <MatchScreen key={matchKey} cfg={cfgWithSlots} onEnd={(r) => { setResults(r); setScreen('results'); audio.startMusic(5); }} onQuit={() => setScreen('title')} onRestart={() => setMatchKey((k) => k + 1)} />}
+      {screen === 'match' && <MatchScreen key={matchKey} cfg={cfg} onEnd={(r) => { setResults(r); setScreen('results'); audio.startMusic(5); }} onQuit={() => setScreen('title')} onRestart={() => setMatchKey((k) => k + 1)} />}
       {screen === 'results' && <Results results={results} cfg={cfg} onRematch={() => { setMatchKey((k) => k + 1); setScreen('match'); }} onSelect={() => setScreen('select')} onMenu={() => setScreen('title')} />}
     </div>
   );

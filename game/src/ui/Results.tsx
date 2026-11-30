@@ -9,7 +9,7 @@ import { audio } from '../engine/audio';
 import { SwordsIcon, UsersIcon, HomeIcon, TrophyIcon, TimerIcon, FlagIcon } from './Icons';
 import type { FighterResult, MatchConfig } from '../engine/types';
 
-interface Props { results: FighterResult[]; cfg: MatchConfig; onRematch: () => void; onSelect: () => void; onMenu: () => void }
+interface Props { results: FighterResult[]; cfg: MatchConfig; onRematch: () => void; onSelect: () => void; onMenu: () => void; onlineGuest?: boolean }
 
 const RANK_COL = ['#ffc93a', '#d4dbe8', '#e0996a', '#8a86a8'];
 
@@ -38,7 +38,7 @@ function Stat({ label, value, col, delay }: { label: string; value: number; col:
   );
 }
 
-export function Results({ results, cfg, onRematch, onSelect, onMenu }: Props) {
+export function Results({ results, cfg, onRematch, onSelect, onMenu, onlineGuest }: Props) {
   const win = results.find((r) => r.winner);
   const sorted = [...results].sort((a, b) => (b.winner ? 1 : 0) - (a.winner ? 1 : 0) || b.kos - a.kos || a.falls - b.falls);
   const slotIdx = (r: FighterResult) => cfg.slots.map((s, i) => ({ s, i })).filter((o) => o.s.kind !== 'off')[r.idx]?.i ?? r.idx;
@@ -138,10 +138,10 @@ export function Results({ results, cfg, onRematch, onSelect, onMenu }: Props) {
           </div>
 
           <div className="anim-rise grid gap-2" style={{ animationDelay: '520ms' }}>
-            <button className="btn btn-primary text-lg" onClick={() => { audio.sfx('confirm'); onRematch(); }}><SwordsIcon size={20} /> Rematch</button>
-            <div className="grid grid-cols-2 gap-2">
-              <button className="btn btn-blue !text-sm" onClick={() => { audio.sfx('select'); onSelect(); }}><UsersIcon size={17} /> Fighters</button>
-              <button data-back className="btn btn-ghost !text-sm" onClick={() => { audio.sfx('back'); onMenu(); }}><HomeIcon size={17} /> Main Menu</button>
+            <button className="btn btn-primary text-lg" onClick={() => { audio.sfx('confirm'); onRematch(); }}><SwordsIcon size={20} /> {onlineGuest ? 'Request rematch' : 'Rematch'}</button>
+            <div className={`grid gap-2 ${onlineGuest ? '' : 'grid-cols-2'}`}>
+              {!onlineGuest && <button className="btn btn-blue !text-sm" onClick={() => { audio.sfx('select'); onSelect(); }}><UsersIcon size={17} /> Fighters</button>}
+              <button data-back className="btn btn-ghost !text-sm" onClick={() => { audio.sfx('back'); onMenu(); }}><HomeIcon size={17} /> {onlineGuest ? 'Leave room' : 'Main Menu'}</button>
             </div>
           </div>
         </div>

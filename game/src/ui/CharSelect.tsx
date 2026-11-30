@@ -1,40 +1,55 @@
+// SSBU-style character select: a dense mosaic of face portraits, player cursors
+// tagged on the grid, big fighter art on the side, and player token plates below.
 import { useEffect, useMemo, useState } from 'react';
 import { Backdrop } from './Backdrop';
-import { CharCanvas } from './CanvasViews';
+import { CharCanvas, Portrait } from './CanvasViews';
 import { ROSTER } from '../engine/characters';
 import { input } from '../engine/input';
 import { audio } from '../engine/audio';
 import { padButtonLabel, padLayout } from '../engine/settings';
 import { LEVEL_NAMES } from '../engine/ai';
 import { PLAYER_COLORS } from '../engine/game';
-import { ChevronLeftIcon, ChevronRightIcon, DiceIcon, RefreshIcon } from './Icons';
+import { ChevronLeftIcon, ChevronRightIcon, DiceIcon, RefreshIcon, GlobeIcon } from './Icons';
 import type { MatchConfig, PlayerSlot } from '../engine/types';
 
+export interface OnlineInfo { myChar: number; remoteChar: number; oppName: string; isHost: boolean; onPick: (ci: number) => void }
 interface Props {
   slots: PlayerSlot[]; setSlots: (s: PlayerSlot[]) => void; mode: MatchConfig['mode'];
-  onBack: () => void; onNext: () => void;
+  onBack: () => void; onNext: () => void; online?: OnlineInfo;
 }
 
 const SEQ = ['idle', 'run', 'jab1', 'ftilt', 'fsmash', 'nair', 'fair', 'dair', 'nspec', 'sspec', 'uspec', 'dspec'];
 const isTouch = () => typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+const INK = '#16121f';
 
 interface Opt { kind: PlayerSlot['kind']; device: string; label: string }
 
-export function CharSelect({ slots, setSlots, mode, onBack, onNext }: Props) {
+export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Props) {
   const training = mode === 'training';
-  const visible = training ? 2 : 4;
+  const visible = online ? 2 : training ? 2 : 4;
   const [active, setActive] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
   const [seq, setSeq] = useState(0);
   const [pads, setPads] = useState(() => input.pads());
   const [toast, setToast] = useState('');
+  const [picked, setPicked] = useState(false);
+
+  // online: characters come from the session; devices still live in slots
+  const eff: PlayerSlot[] = online
+    ? [
+        { ...slots[0], kind: 'human', char: online.myChar, name: 'YOU' },
+        { kind: 'human', device: 'remote', char: online.remoteChar, level: 2, name: online.oppName },
+      ]
+    : slots;
 
   useEffect(() => { const t = setInterval(() => setPads(input.pads()), 600); return () => clearInterval(t); }, []);
-  const previewChar = hover ?? slots[active]?.char ?? 0;
+  const previewChar = hover ?? eff[active]?.char ?? 0;
   useEffect(() => { setSeq(0); const t = setInterval(() => setSeq((s) => (s + 1) % SEQ.length), 2300); return () => clearInterval(t); }, [previewChar]);
+  useEffect(() => { if (!picked) return; const t = setTimeout(() => setPicked(false), 500); return () => clearTimeout(t); }, [picked]);
 
-  // controllers join with Start
+  // controllers join with Start (local play only)
   useEffect(() => {
+    if (online) return;
     let raf = 0;
     const loop = () => {
       for (const idx of input.newPadPress()) {
@@ -53,19 +68,22 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext }: Props) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [slots, setSlots, visible, training]);
+  }, [slots, setSlots, visible, training, online]);
 
   const options: Opt[] = useMemo(() => {
-    const o: Opt[] = [{ kind: 'off', device: '', label: 'Off' }, { kind: 'cpu', device: '', label: 'CPU' }, { kind: 'human', device: 'kb1', label: 'Keyboard 1 (WASD)' }, { kind: 'human', device: 'kb2', label: 'Keyboard 2 (Arrows)' }];
+    const o: Opt[] = online
+      ? [{ kind: 'human', device: 'kb1', label: 'Keyboard (WASD)' }]
+      : [{ kind: 'off', device: '', label: 'Off' }, { kind: 'cpu', device: '', label: 'CPU' }, { kind: 'human', device: 'kb1', label: 'Keyboard 1 (WASD)' }, { kind: 'human', device: 'kb2', label: 'Keyboard 2 (Arrows)' }];
     for (const p of pads) o.push({ kind: 'human', device: 'pad' + p.index, label: `Gamepad ${p.index + 1} · ${p.layout === 'xbox' ? 'Xbox' : p.layout === 'playstation' ? 'PlayStation' : p.layout === 'switch' ? 'Switch Pro' : 'Generic'}` });
     if (isTouch()) o.push({ kind: 'human', device: 'touch', label: 'Touch Screen' });
     return o;
-  }, [pads]);
+  }, [pads, online]);
 
-  const labelOf = (s: PlayerSlot) => options.find((o) => o.kind === s.kind && o.device === s.device)?.label ?? (s.kind === 'human' ? s.device : s.kind === 'cpu' ? 'CPU' : 'Off');
+  const labelOf = (s: PlayerSlot) => s.device === 'remote' ? 'Online opponent' : options.find((o) => o.kind === s.kind && o.device === s.device)?.label ?? (s.kind === 'human' ? s.device : s.kind === 'cpu' ? 'CPU' : 'Off');
   const cycleDevice = (i: number) => {
+    if (online && i !== 0) return;
     audio.sfx('select');
-    const cur = options.findIndex((o) => o.kind === slots[i].kind && o.device === slots[i].device);
+    const cur = options.findIndex((o) => o.kind === eff[i].kind && o.device === eff[i].device);
     for (let k = 1; k <= options.length; k++) {
       const o = options[(cur + k + options.length) % options.length];
       if (i === 0 && o.kind === 'off') continue;
@@ -77,52 +95,82 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext }: Props) {
   };
   const cycleLevel = (i: number) => { audio.sfx('select'); setSlots(slots.map((s, j) => (j === i ? { ...s, level: (s.level % 4) + 1 } : s))); };
   const pick = (ci: number) => {
-    audio.sfx('confirm');
+    audio.sfx('confirm'); setPicked(true);
+    if (online) { online.onPick(ci); return; }
     const next = slots.map((s, j) => (j === active ? { ...s, char: ci } : s));
     setSlots(next);
-    // advance to next occupied slot
     for (let k = 1; k < visible; k++) { const n = (active + k) % visible; if (next[n].kind !== 'off' && n > active) { setActive(n); break; } }
   };
   const random = () => pick(Math.floor(Math.random() * ROSTER.length));
-  const ready = slots.slice(0, visible).filter((s) => s.kind !== 'off').length >= 2;
+  const ready = online ? true : eff.slice(0, visible).filter((s) => s.kind !== 'off').length >= 2;
   const key = SEQ[seq];
   const ch = ROSTER[previewChar];
   const mvName = key === 'idle' ? 'Idle stance' : key === 'run' ? 'Run cycle' : ch.moves[key]?.name ?? key;
+  const tagOf = (j: number) => online ? (j === 0 ? 'YOU' : 'OPP') : eff[j].kind === 'cpu' ? 'CPU' : 'P' + (j + 1);
 
   return (
     <div className="absolute inset-0">
       <Backdrop hue={previewChar * 36} />
       <div className="relative z-10 flex h-full flex-col gap-2 p-2 sm:p-4">
         <div className="flex items-center justify-between gap-2">
-          <button data-back className="btn btn-ghost !px-3 !py-2 text-sm" onClick={() => { audio.sfx('back'); onBack(); }}><ChevronLeftIcon size={16} /> Back</button>
-          <h1 className="logo-text text-2xl sm:text-4xl">{training ? 'TRAINING · PICK FIGHTERS' : 'CHOOSE YOUR FIGHTER'}</h1>
-          <button className="btn btn-primary !px-3 !py-2 text-sm" disabled={!ready} onClick={() => { audio.sfx('confirm'); onNext(); }}>Stages <ChevronRightIcon size={16} /></button>
+          <button data-back className="btn btn-ghost !px-3 !py-2 text-sm" onClick={() => { audio.sfx('back'); onBack(); }}><ChevronLeftIcon size={16} /> {online ? 'Leave' : 'Back'}</button>
+          <h1 className="logo-text text-center text-2xl sm:text-4xl">{online ? 'ONLINE · CHOOSE YOUR FIGHTER' : training ? 'TRAINING · PICK FIGHTERS' : 'CHOOSE YOUR FIGHTER!'}</h1>
+          {online && !online.isHost
+            ? <span className="chip flex items-center gap-1.5 !py-2 text-xs"><GlobeIcon size={14} className="animate-pulse" /> Host picks stage…</span>
+            : <button className="btn btn-primary !px-3 !py-2 text-sm" disabled={!ready} onClick={() => { audio.sfx('confirm'); onNext(); }}>Stages <ChevronRightIcon size={16} /></button>}
         </div>
         {toast && <div className="pop absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-xl bg-emerald-600/95 px-4 py-2 text-sm font-bold shadow-xl">{toast}</div>}
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-          <div className="scroll-y grid min-h-0 flex-1 content-start gap-2 pr-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
-            {ROSTER.map((c, i) => {
-              const users = slots.map((s, j) => ({ s, j })).filter((o) => o.j < visible && o.s.kind !== 'off' && o.s.char === i);
-              const sel = slots[active]?.char === i;
-              return (
-                <button key={c.id} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => pick(i)}
-                  className="group relative overflow-hidden rounded-2xl border-2 p-1 text-left transition-transform hover:-translate-y-1"
-                  style={{ borderColor: sel ? c.color : 'rgba(255,255,255,.15)', background: `linear-gradient(180deg, ${c.color}33, rgba(10,8,30,.85))`, boxShadow: sel ? `0 0 22px ${c.color}88` : 'none' }}>
-                  <div className="flex justify-center"><CharCanvas ci={i} w={92} h={112} animate={hover === i || sel} halo={null} /></div>
-                  <div className="px-1 pb-1 leading-tight"><div className="text-sm font-black" style={{ color: c.color }}>{c.name}</div><div className="truncate text-[10px] text-indigo-200/80">{c.role}</div></div>
-                  <div className="absolute left-1 top-1 flex gap-1">{users.map((u) => <span key={u.j} className="rounded px-1.5 text-[10px] font-black text-black" style={{ background: PLAYER_COLORS[u.j] }}>{u.s.kind === 'cpu' ? 'CPU' : 'P' + (u.j + 1)}</span>)}</div>
-                </button>
-              );
-            })}
-            <button onClick={random} className="flex min-h-[150px] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-white/30 bg-white/5 text-white/70 hover:bg-white/10"><DiceIcon size={34} /><span className="font-ui text-xs font-bold uppercase tracking-widest">Random</span></button>
+        <div className="flex min-h-0 flex-1 gap-3">
+          {/* ---- portrait mosaic (SSBU style) ---- */}
+          <div className="scroll-y min-h-0 flex-1 pr-1">
+            <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(86px, 1fr))' }}>
+              {ROSTER.map((c, i) => {
+                const cursors = eff.map((s, j) => ({ s, j })).filter((o) => o.j < visible && o.s.kind !== 'off' && o.s.char === i);
+                const hovered = hover === i;
+                const mine = cursors.some((u) => u.j === active);
+                return (
+                  <button key={c.id} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => pick(i)}
+                    className="group relative aspect-[1/1.08] overflow-hidden rounded-xl border-[3px] transition-transform duration-100 hover:z-10 hover:scale-[1.06]"
+                    style={{
+                      borderColor: mine ? PLAYER_COLORS[active] : cursors.length ? PLAYER_COLORS[cursors[0].j] : INK,
+                      background: `linear-gradient(160deg, ${c.color}40, rgba(12,9,32,.92) 70%)`,
+                      boxShadow: mine ? `0 0 18px ${PLAYER_COLORS[active]}aa, inset 0 0 0 2px ${PLAYER_COLORS[active]}` : cursors.length ? `0 0 12px ${PLAYER_COLORS[cursors[0].j]}77` : '0 3px 0 rgba(0,0,0,.45)',
+                    }}>
+                    <div className="flex h-[78%] items-center justify-center pt-1">
+                      <Portrait ci={i} size={74} ring={hovered ? '#ffffff' : c.color} className="max-h-full max-w-full" />
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 truncate border-t-2 px-1 py-0.5 text-center font-ui text-[11px] font-bold uppercase tracking-wide"
+                      style={{ background: `linear-gradient(180deg, ${c.color}, color-mix(in srgb, ${c.color} 60%, ${INK}))`, borderColor: INK, color: '#fff', textShadow: `0 1px 0 ${INK}` }}>
+                      {c.name}
+                    </div>
+                    {/* player cursor tags */}
+                    <div className="absolute left-0.5 top-0.5 flex flex-col gap-0.5">
+                      {cursors.map((u) => (
+                        <span key={u.j} className={`rounded-md border-2 px-1 text-[9px] font-black leading-tight text-black ${u.j === active && picked ? 'anim-slam' : ''}`} style={{ background: PLAYER_COLORS[u.j], borderColor: INK }}>{tagOf(u.j)}</span>
+                      ))}
+                    </div>
+                    {hovered && !cursors.length && <div className="pointer-events-none absolute inset-0 rounded-lg border-2 border-dashed" style={{ borderColor: PLAYER_COLORS[active] }} />}
+                  </button>
+                );
+              })}
+              <button onClick={random} onMouseEnter={() => setHover(null)} className="relative flex aspect-[1/1.08] flex-col items-center justify-center gap-1 rounded-xl border-[3px] border-dashed border-white/30 bg-white/5 text-white/70 transition-transform hover:scale-[1.06] hover:bg-white/10">
+                <DiceIcon size={30} /><span className="font-ui text-[10px] font-bold uppercase tracking-widest">Random</span>
+              </button>
+            </div>
+            <div className="mt-2 hidden text-center text-[11px] text-indigo-200/70 sm:block">
+              {online ? 'Pick your fighter — your opponent sees your choice live.' : <>Click a player plate below to choose who you're picking for · press <kbd>Start</kbd> on a controller to join · arrows/D-pad + A work too</>}
+            </div>
           </div>
 
-          <div className="panel scroll-y hidden w-[38%] max-w-[470px] shrink-0 flex-col gap-2 p-3 lg:flex">
+          {/* ---- big art + fighter dossier ---- */}
+          <div className="panel scroll-y hidden w-[36%] max-w-[440px] shrink-0 flex-col gap-2 p-3 lg:flex">
             <div className="flex items-start gap-3">
-              <div className="rounded-xl" style={{ background: `radial-gradient(circle at 50% 70%, ${ch.color}55, transparent 70%)` }}><CharCanvas ci={previewChar} w={170} h={230} anim={key === 'idle' || key === 'run' ? key : 'attack'} moveKey={key} halo={PLAYER_COLORS[active]} scale={1.05} /></div>
+              <div className="relative rounded-xl" style={{ background: `radial-gradient(circle at 50% 70%, ${ch.color}55, transparent 70%)` }}>
+                <CharCanvas ci={previewChar} w={168} h={228} anim={key === 'idle' || key === 'run' ? key : 'attack'} moveKey={key} halo={PLAYER_COLORS[active]} scale={1.05} />
+              </div>
               <div className="min-w-0 flex-1">
-                <div className="text-3xl font-black leading-none" style={{ color: ch.color }}>{ch.name}</div>
+                <div className="font-display text-3xl italic leading-none" style={{ color: ch.color, textShadow: `0 2px 0 ${INK}` }}>{ch.name.toUpperCase()}</div>
                 <div className="text-sm italic text-indigo-200">{ch.title}</div>
                 <div className="mt-1 inline-block rounded bg-white/10 px-2 py-0.5 text-xs font-bold uppercase tracking-wider">{ch.role}</div>
                 <div className="mt-2 rounded bg-black/30 px-2 py-1 text-xs font-bold text-amber-200">▶ {mvName}</div>
@@ -144,24 +192,36 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext }: Props) {
           </div>
         </div>
 
+        {/* ---- player token plates (SSBU bottom bar) ---- */}
         <div className={`grid gap-2 ${visible === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'}`}>
-          {slots.slice(0, visible).map((s, i) => {
+          {eff.slice(0, visible).map((s, i) => {
             const on = s.kind !== 'off', c = ROSTER[s.char];
+            const isActive = active === i && !online;
             return (
-              <div key={i} onClick={() => on && setActive(i)} className="panel relative flex items-center gap-2 p-2 transition-all" style={{ borderColor: active === i ? PLAYER_COLORS[i] : undefined, boxShadow: active === i ? `0 0 18px ${PLAYER_COLORS[i]}99` : undefined, opacity: on ? 1 : 0.7 }}>
-                <div className="flex h-14 w-9 shrink-0 items-center justify-center rounded-lg text-lg font-black text-black" style={{ background: PLAYER_COLORS[i] }}>{training && i === 1 ? 'DUM' : 'P' + (i + 1)}</div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-black" style={{ color: on ? c.color : '#9a9ac0' }}>{on ? c.name : 'Not playing'}</div>
-                  <button className="mt-0.5 flex w-full items-center gap-1 truncate rounded bg-white/10 px-1.5 py-0.5 text-left text-[11px] font-bold hover:bg-white/20" onClick={(e) => { e.stopPropagation(); cycleDevice(i); }}><span className="truncate">{labelOf(s)}</span><RefreshIcon size={11} className="ml-auto flex-none opacity-70" /></button>
-                  {s.kind === 'cpu' && !training && <button className="mt-0.5 flex w-full items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-left text-[11px] font-bold text-amber-200 hover:bg-amber-500/30" onClick={(e) => { e.stopPropagation(); cycleLevel(i); }}><span className="truncate">Level: {LEVEL_NAMES[s.level]}</span><RefreshIcon size={11} className="ml-auto flex-none opacity-70" /></button>}
-                  {s.kind === 'human' && s.device.startsWith('pad') && <div className="text-[10px] text-emerald-300">Press Start to join more</div>}
+              <div key={i} onClick={() => on && !online && setActive(i)} className="relative flex items-center gap-2 overflow-hidden rounded-xl border-[3px] p-1.5 transition-all"
+                style={{
+                  borderColor: isActive || (online && i === 0) ? PLAYER_COLORS[i] : INK,
+                  background: on ? `linear-gradient(120deg, ${PLAYER_COLORS[i]}2e, rgba(12,9,32,.9) 55%)` : 'rgba(12,9,32,.6)',
+                  boxShadow: isActive || (online && i === 0) ? `0 0 16px ${PLAYER_COLORS[i]}88` : '0 3px 0 rgba(0,0,0,.4)',
+                  opacity: on ? 1 : 0.65, cursor: online ? 'default' : 'pointer',
+                }}>
+                <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg border-2" style={{ borderColor: INK, background: on ? `${c.color}33` : 'rgba(255,255,255,.06)' }}>
+                  {on ? <Portrait ci={s.char} size={46} ring={PLAYER_COLORS[i]} /> : <span className="text-lg font-black text-white/30">–</span>}
                 </div>
-                {on && <div className="hidden shrink-0 sm:block"><CharCanvas ci={s.char} w={56} h={70} animate={false} /></div>}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded border-2 px-1 text-[10px] font-black leading-tight text-black" style={{ background: PLAYER_COLORS[i], borderColor: INK }}>{online ? (i === 0 ? 'YOU' : 'OPP') : training && i === 1 ? 'DUMMY' : 'P' + (i + 1)}</span>
+                    <span className="truncate font-ui text-sm font-bold uppercase tracking-wide" style={{ color: on ? c.color : '#9a9ac0' }}>{on ? c.name : 'Not playing'}</span>
+                  </div>
+                  {online && i === 1
+                    ? <div className="mt-0.5 truncate rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-indigo-200">{s.name} · connected</div>
+                    : <button className="mt-0.5 flex w-full items-center gap-1 truncate rounded bg-white/10 px-1.5 py-0.5 text-left text-[11px] font-bold hover:bg-white/20" onClick={(e) => { e.stopPropagation(); cycleDevice(i); }}><span className="truncate">{labelOf(s)}</span><RefreshIcon size={11} className="ml-auto flex-none opacity-70" /></button>}
+                  {s.kind === 'cpu' && !training && !online && <button className="mt-0.5 flex w-full items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-left text-[11px] font-bold text-amber-200 hover:bg-amber-500/30" onClick={(e) => { e.stopPropagation(); cycleLevel(i); }}><span className="truncate">Level: {LEVEL_NAMES[s.level]}</span><RefreshIcon size={11} className="ml-auto flex-none opacity-70" /></button>}
+                </div>
               </div>
             );
           })}
         </div>
-        <div className="text-center text-[11px] text-indigo-200/70">Click a slot to choose who you're picking for · press <kbd>Start</kbd> on a controller to join · menus work with keyboard arrows and gamepad D-pad (A = select, B = back)</div>
       </div>
     </div>
   );

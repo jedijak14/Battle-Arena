@@ -1,4 +1,4 @@
-// Six stages with distinct layouts, backgrounds and interactive hazards.
+// Ten stages ("rooms") with distinct layouts, backgrounds and interactive hazards.
 import type { Game } from './game';
 import type { StageHazardBox } from './types';
 import { TAU, rgba } from './util';
@@ -247,6 +247,210 @@ function voidStage(): Stage {
   });
 }
 
+// ------------------------------------------------------------------ 7. Skyrail Crossing
+function skyrail(): Stage {
+  const rng = mulberry(23);
+  const peaks = Array.from({ length: 12 }, (_, i) => ({ x: i * 200 - 1200, h: 160 + rng() * 240, w: 150 + rng() * 120 }));
+  const gondola = plat(0, -150, 150, 'metal', { moving: true });
+  // pure function of t so the online guest can draw it without running update()
+  const trainAt = (t: number) => {
+    const cyc = 620, idx = Math.floor(t / cyc), ph = t % cyc, dir = idx % 2 ? -1 : 1;
+    if (ph < 370 || ph >= 470) return null;
+    const k = (ph - 370) / 100;
+    return { x: dir > 0 ? -1350 + k * 2700 : 1350 - k * 2700, dir };
+  };
+  const s: Stage = base({
+    name: 'Skyrail Crossing', blurb: 'Two cable towers over a mountain pass. Ride the gondola — and mind the express train.',
+    theme: { top: '#8a9ab0', body: '#4a5468', edge: '#c8d8e8', plat: '#5a6478', platTop: '#ffd23a', taper: 90 }, track: 2,
+    blast: { l: -1100, r: 1100, t: -860, b: 700 },
+    solids: [{ x: -430, y: -40, w: 210, h: 120 }, { x: 220, y: -40, w: 210, h: 120 }],
+    plats: [gondola, plat(0, -300, 110, 'neon')],
+    spawns: [{ x: -325, y: -40 }, { x: 325, y: -40 }, { x: -280, y: -40 }, { x: 280, y: -40 }],
+    cam: { l: -680, r: 680, t: -520, b: 320 },
+    update(_g, t) {
+      const nx = Math.sin(t / 170) * 250; gondola.dx = nx - gondola.x; gondola.x = nx; gondola.dy = 0;
+      s.hazards = []; s.warn = [];
+      const cyc = 620, idx = Math.floor(t / cyc), ph = t % cyc, dir = idx % 2 ? -1 : 1;
+      if (ph >= 300 && ph < 370) s.warn.push({ x: dir > 0 ? -430 : 220, y: -34, w: 210, h: 10, col: '#ff3a3a', a: 0.3 + 0.6 * Math.abs(Math.sin(ph * 0.4)) });
+      const tr = trainAt(t);
+      if (tr) s.hazards.push({ id: 3000 + idx, x: tr.x - 150, y: -18, w: 300, h: 110, dmg: 14, bkb: 8, ks: 0.9, ang: 52, col: '#c8d8e8' });
+    },
+    drawBg(c, W, H, cx, _cy, _z, t, hq) {
+      grad(c, H, [[0, '#2a3a6a'], [0.5, '#7a6a9a'], [1, '#e8a87a']]); c.fillRect(0, 0, W, H);
+      c.fillStyle = 'rgba(255,240,200,0.9)'; c.beginPath(); c.arc(W * 0.72 + par(cx, 1, 0.02), H * 0.3, H * 0.07, 0, TAU); c.fill();
+      for (const [k, col, by] of [[0.1, '#3a4a7a', 0.72], [0.22, '#2a3458', 0.86]] as [number, string, number][]) {
+        c.fillStyle = col;
+        for (const p of peaks) { const x = W / 2 + p.x + par(cx, 1, k), y = H * by; c.beginPath(); c.moveTo(x - p.w, y + 300); c.lineTo(x, y - p.h); c.lineTo(x + p.w, y + 300); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.moveTo(x - p.w * 0.2, y - p.h * 0.62); c.lineTo(x, y - p.h); c.lineTo(x + p.w * 0.2, y - p.h * 0.62); c.closePath(); c.fill(); c.fillStyle = col; }
+      }
+      c.strokeStyle = 'rgba(20,24,40,0.6)'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(0, H * 0.5 + par(cx, 1, 0.05)); c.quadraticCurveTo(W / 2, H * 0.62, W, H * 0.5); c.stroke();
+      if (hq) { c.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 0; i < 20; i++) { const x = (i * 137 + t * 0.6) % W, y = (i * 71 + t * 0.2) % (H * 0.6); c.fillRect(x, y, 2, 2); } }
+    },
+    drawDeco(c, t) {
+      // rail line across the gap
+      c.fillStyle = '#2a2e3e'; c.fillRect(-430, 86, 860, 8); c.fillStyle = '#5a6478'; for (let x = -420; x < 430; x += 34) c.fillRect(x, 80, 6, 14);
+      // cable + gondola arm
+      c.strokeStyle = '#16121f'; c.lineWidth = 3; c.beginPath(); c.moveTo(-430, -330); c.quadraticCurveTo(0, -260, 430, -330); c.stroke();
+      const gx = Math.sin(t / 170) * 250;
+      c.beginPath(); c.moveTo(gx, -292 + Math.abs(gx) * 0.06); c.lineTo(gx, -150); c.stroke();
+      // train
+      const tr = trainAt(t);
+      if (tr) {
+        const tx = tr.x, dir = tr.dir;
+        c.save(); c.translate(tx, 0); c.scale(dir, 1);
+        c.fillStyle = '#c8d8e8'; c.strokeStyle = '#16121f'; c.lineWidth = 3;
+        c.beginPath(); c.roundRect(-150, -14, 300, 96, 10); c.fill(); c.stroke();
+        c.fillStyle = '#ff3a55'; c.fillRect(-150, 30, 300, 12);
+        c.fillStyle = '#2a3458'; for (let i = 0; i < 5; i++) { c.beginPath(); c.roundRect(-126 + i * 54, -2, 38, 26, 5); c.fill(); }
+        c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(140, 52, 8, 0, TAU); c.fill();
+        c.restore();
+      }
+    },
+  });
+  return s;
+}
+
+// ------------------------------------------------------------------ 8. Volcanic Core
+function volcanic(): Stage {
+  const rng = mulberry(57);
+  const emb = Array.from({ length: 26 }, () => ({ x: rng() * 1800, y: rng() * 700, p: rng() * 6 }));
+  const lavaAt = (t: number) => 320 - 360 * Math.pow(0.5 + 0.5 * Math.sin((t / 900) * TAU - Math.PI / 2), 1.6);
+  const s: Stage = base({
+    name: 'Volcanic Core', blurb: 'A caldera arena where the lava tide rises and falls. Keep to the high platforms when it surges.',
+    theme: { top: '#6a4a3a', body: '#3a2420', edge: '#ff8a3a', plat: '#4a3028', platTop: '#ffb347', taper: 70 }, track: 1,
+    blast: { l: -1050, r: 1050, t: -880, b: 760 },
+    solids: [{ x: -270, y: -60, w: 540, h: 90 }],
+    plats: [plat(-210, -200, 120, 'metal'), plat(210, -200, 120, 'metal'), plat(0, -310, 110, 'metal')],
+    spawns: [{ x: -160, y: -60 }, { x: 160, y: -60 }, { x: -60, y: -60 }, { x: 60, y: -60 }],
+    cam: { l: -640, r: 640, t: -560, b: 340 },
+    update(_g, t) {
+      const lavaY = lavaAt(t); // 320 (low) .. -40 (surge)
+      s.hazards = [{ id: 4000, x: -1100, y: lavaY, w: 2200, h: 900, dmg: 10, bkb: 7, ks: 0.8, ang: 84, col: '#ff7a1a' }];
+      s.warn = lavaY < 60 ? [{ x: -270, y: -64, w: 540, h: 8, col: '#ff3a1a', a: 0.3 + 0.5 * Math.abs(Math.sin(t * 0.3)) }] : [];
+    },
+    drawBg(c, W, H, cx, _cy, _z, t, hq) {
+      grad(c, H, [[0, '#1a0a0a'], [0.55, '#4a1408'], [1, '#8a2a0a']]); c.fillRect(0, 0, W, H);
+      c.fillStyle = '#2a1008';
+      for (let i = 0; i < 7; i++) { const x = W * i / 6 + par(cx, 1, 0.12), h = 120 + (i % 3) * 70; c.beginPath(); c.moveTo(x - 130, H); c.lineTo(x, H * 0.4 - h); c.lineTo(x + 130, H); c.closePath(); c.fill(); }
+      const lg = c.createRadialGradient(W / 2, H * 1.05, 0, W / 2, H * 1.05, H * 0.9); lg.addColorStop(0, 'rgba(255,150,40,0.8)'); lg.addColorStop(1, 'rgba(255,80,10,0)'); c.fillStyle = lg; c.fillRect(0, 0, W, H);
+      if (hq) for (const e of emb) { const x = (e.x + Math.sin(t * 0.01 + e.p) * 30 + par(cx, 1, 0.2) + 4000) % (W + 100), y = H - ((e.y + t * (0.5 + (e.p % 1))) % (H + 100)); c.fillStyle = `rgba(255,${140 + (e.p * 20) % 80},50,${0.5 + 0.4 * Math.sin(t * 0.05 + e.p)})`; c.fillRect(x, y, 2.5, 2.5); }
+    },
+    drawDeco(c, t) {
+      const lavaY = lavaAt(t);
+      const g = c.createLinearGradient(0, lavaY, 0, lavaY + 300); g.addColorStop(0, '#ffd23a'); g.addColorStop(0.15, '#ff8a1f'); g.addColorStop(1, '#a82a08');
+      c.fillStyle = g; c.fillRect(-1100, lavaY, 2200, 900);
+      c.fillStyle = 'rgba(255,240,160,0.85)';
+      for (let i = 0; i < 14; i++) { const x = -1000 + i * 150 + Math.sin(t * 0.03 + i) * 20; c.beginPath(); c.ellipse(x, lavaY + 4, 40, 6, 0, 0, TAU); c.fill(); }
+    },
+  });
+  return s;
+}
+
+// ------------------------------------------------------------------ 9. Frostspire Summit
+function frostspire(): Stage {
+  const rng = mulberry(83);
+  const spires = Array.from({ length: 10 }, (_, i) => ({ x: i * 240 - 1200, h: 200 + rng() * 260, w: 60 + rng() * 70 }));
+  const snow = Array.from({ length: 60 }, () => ({ x: rng() * 1600, y: rng() * 900, p: rng() * 6 }));
+  const slider = plat(0, -250, 120, 'cloud', { moving: true });
+  const s: Stage = base({
+    name: 'Frostspire Summit', blurb: 'Aurora-lit ice spires. Snow platforms crumble, and blizzard gusts sweep the summit.',
+    theme: { top: '#bfe8ff', body: '#5a7a9a', edge: '#e8f8ff', plat: '#a8d8f0', platTop: '#ffffff', taper: 130 }, track: 4,
+    blast: { l: -1080, r: 1080, t: -880, b: 740 },
+    solids: [{ x: -310, y: 0, w: 620, h: 75 }],
+    plats: [plat(-200, -130, 120, 'cloud', { crumble: true }), plat(200, -130, 120, 'cloud', { crumble: true }), slider],
+    cam: { l: -660, r: 660, t: -540, b: 320 },
+    update(_g, t) {
+      const nx = Math.sin(t / 140) * 180; slider.dx = nx - slider.x; slider.x = nx; slider.dy = 0;
+      for (const p of s.plats) {
+        if (!p.crumble) continue;
+        if (p.active) { if (p.occ) p.crumbleT++; else p.crumbleT = Math.max(0, p.crumbleT - 0.5); if (p.crumbleT > 55) { p.active = false; p.respawnT = 260; p.crumbleT = 0; } }
+        else { p.respawnT--; if (p.respawnT <= 0) { p.active = true; p.crumbleT = 0; } }
+        p.occ = false;
+      }
+      const ph = t % 800, dir = Math.floor(t / 800) % 2 ? 1 : -1;
+      if (ph > 480 && ph < 700) s.wind = { x: 0, dir, str: 0.22, on: true };
+      else s.wind = ph > 420 && ph <= 480 ? { x: 0, dir, str: 0, on: false } : null;
+    },
+    drawBg(c, W, H, cx, _cy, _z, t, hq) {
+      grad(c, H, [[0, '#060a24'], [0.5, '#10204a'], [1, '#1a3a5a']]); c.fillRect(0, 0, W, H);
+      // aurora
+      if (hq) for (let b = 0; b < 3; b++) {
+        c.save(); c.globalAlpha = 0.16; const g = c.createLinearGradient(0, 0, 0, H * 0.5);
+        g.addColorStop(0, 'rgba(80,255,180,0)'); g.addColorStop(0.5, b % 2 ? 'rgba(120,180,255,0.8)' : 'rgba(80,255,180,0.8)'); g.addColorStop(1, 'rgba(80,255,180,0)');
+        c.fillStyle = g; c.beginPath(); c.moveTo(0, H * 0.1);
+        for (let x = 0; x <= W; x += 40) c.lineTo(x, H * (0.16 + b * 0.06) + Math.sin(x * 0.008 + t * 0.01 + b) * 30);
+        c.lineTo(W, H * 0.5); c.lineTo(0, H * 0.5); c.closePath(); c.fill(); c.restore();
+      }
+      c.fillStyle = '#e8f4ff'; c.beginPath(); c.arc(W * 0.24 + par(cx, 1, 0.02), H * 0.2, H * 0.05, 0, TAU); c.fill();
+      for (const [k, col, by] of [[0.12, '#1a2a4a', 0.8], [0.26, '#0e1830', 0.95]] as [number, string, number][]) {
+        c.fillStyle = col;
+        for (const p of spires) { const x = W / 2 + p.x + par(cx, 1, k), y = H * by; c.beginPath(); c.moveTo(x - p.w, y + 300); c.lineTo(x - p.w * 0.2, y - p.h); c.lineTo(x + p.w * 0.15, y - p.h * 0.8); c.lineTo(x + p.w, y + 300); c.closePath(); c.fill(); }
+      }
+      if (hq) { c.fillStyle = 'rgba(255,255,255,0.8)'; for (const f of snow) { const x = (f.x + t * (0.6 + (f.p % 1)) + par(cx, 1, 0.15) + 4000) % (W + 60) - 30, y = (f.y + t * (1 + (f.p % 1) * 0.8)) % (H + 40) - 20; c.beginPath(); c.arc(x, y, 1.6 + (f.p % 1), 0, TAU); c.fill(); } }
+      if (s.wind?.on && hq) { c.strokeStyle = 'rgba(220,240,255,0.6)'; c.lineWidth = 2; for (let i = 0; i < 16; i++) { const y = (i * 57 + 10) % H, x = (((t * 26 * s.wind.dir + i * 197) % (W + 200)) + W + 200) % (W + 200) - 100; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 80 * s.wind.dir, y); c.stroke(); } }
+    },
+  });
+  return s;
+}
+
+// ------------------------------------------------------------------ 10. Clockwork Bastion
+function clockwork(): Stage {
+  const gears = [plat(-150, -180, 100, 'metal', { moving: true }), plat(150, -180, 100, 'metal', { moving: true }), plat(0, -320, 90, 'metal', { moving: true })];
+  const vents = [-280, 280];
+  const s: Stage = base({
+    name: 'Clockwork Bastion', blurb: 'A brass fortress of turning gears. Orbiting cog platforms and steam vents keep you moving.',
+    theme: { top: '#c8a86a', body: '#6a5230', edge: '#ffd88a', plat: '#8a6a3a', platTop: '#ffd23a', taper: 60 }, track: 3,
+    blast: { l: -1060, r: 1060, t: -880, b: 700 },
+    solids: [{ x: -340, y: 0, w: 680, h: 85 }],
+    plats: gears,
+    cam: { l: -640, r: 640, t: -560, b: 320 },
+    update(_g, t) {
+      const set = (p: typeof gears[0], r: number, sp: number, off: number, cy: number) => {
+        const a = t * sp + off, nx = Math.cos(a) * r, ny = cy + Math.sin(a) * r * 0.45;
+        p.dx = nx - p.x; p.dy = ny - p.y; p.x = nx; p.y = ny;
+      };
+      set(gears[0], 170, 0.012, 0, -190); set(gears[1], 170, 0.012, Math.PI, -190); set(gears[2], 120, -0.017, 1.2, -300);
+      s.hazards = []; s.warn = [];
+      vents.forEach((vx, i) => {
+        const ph = (t + i * 230) % 460;
+        if (ph >= 260 && ph < 330) s.warn.push({ x: vx - 24, y: -4, w: 48, h: 8, col: '#c8d8e8', a: 0.3 + 0.6 * Math.abs(Math.sin(ph * 0.35)) });
+        else if (ph >= 330 && ph < 385) s.hazards.push({ id: 5000 + i, x: vx - 28, y: -250, w: 56, h: 250, dmg: 9, bkb: 6.5, ks: 0.7, ang: 84, col: '#e8f0f8' });
+      });
+    },
+    drawBg(c, W, H, cx, _cy, _z, t, hq) {
+      grad(c, H, [[0, '#2a1e10'], [0.6, '#4a3418'], [1, '#6a4a20']]); c.fillRect(0, 0, W, H);
+      // giant clock face
+      const cxp = W * 0.5 + par(cx, 1, 0.06), cyp = H * 0.42, R = H * 0.34;
+      c.fillStyle = 'rgba(200,168,106,0.16)'; c.beginPath(); c.arc(cxp, cyp, R, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,216,138,0.3)'; c.lineWidth = 4; c.beginPath(); c.arc(cxp, cyp, R, 0, TAU); c.stroke();
+      for (let i = 0; i < 12; i++) { const a = i * TAU / 12; c.beginPath(); c.moveTo(cxp + Math.cos(a) * R * 0.86, cyp + Math.sin(a) * R * 0.86); c.lineTo(cxp + Math.cos(a) * R * 0.96, cyp + Math.sin(a) * R * 0.96); c.stroke(); }
+      c.save(); c.translate(cxp, cyp); c.rotate(t * 0.004); c.strokeStyle = 'rgba(255,216,138,0.4)'; c.lineWidth = 6; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -R * 0.6); c.stroke(); c.rotate(t * 0.0007); c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.lineTo(R * 0.4, 0); c.stroke(); c.restore();
+      // background gears
+      for (const [gx, gy, gr, sp] of [[0.16, 0.6, 90, 0.006], [0.84, 0.55, 120, -0.004], [0.7, 0.8, 70, 0.009]] as [number, number, number, number][]) {
+        const x = W * gx + par(cx, 1, 0.12), y = H * gy;
+        c.save(); c.translate(x, y); c.rotate(t * sp); c.fillStyle = 'rgba(40,28,12,0.7)'; c.beginPath(); c.arc(0, 0, gr, 0, TAU); c.fill();
+        for (let i = 0; i < 10; i++) { c.rotate(TAU / 10); c.fillRect(-8, -gr - 12, 16, 16); }
+        c.fillStyle = 'rgba(200,168,106,0.2)'; c.beginPath(); c.arc(0, 0, gr * 0.4, 0, TAU); c.fill(); c.restore();
+      }
+      if (hq) { c.fillStyle = 'rgba(255,230,180,0.06)'; for (let i = 0; i < 5; i++) { const x = W * (0.1 + i * 0.2), y = H * 0.7 + Math.sin(t * 0.02 + i) * 10; c.beginPath(); c.ellipse(x, y, 60, 18, 0, 0, TAU); c.fill(); } }
+    },
+    drawDeco(c, t) {
+      // gear teeth under each orbiting platform
+      for (const p of gears) {
+        c.save(); c.translate(p.x, p.y + 16); c.rotate(t * 0.02);
+        c.fillStyle = '#6a5230'; c.strokeStyle = '#16121f'; c.lineWidth = 2.5;
+        c.beginPath(); c.arc(0, 0, 26, 0, TAU); c.fill(); c.stroke();
+        for (let i = 0; i < 8; i++) { c.rotate(TAU / 8); c.fillRect(-5, -34, 10, 12); c.strokeRect(-5, -34, 10, 12); }
+        c.fillStyle = '#c8a86a'; c.beginPath(); c.arc(0, 0, 9, 0, TAU); c.fill(); c.stroke();
+        c.restore();
+      }
+      // steam vents
+      for (const vx of vents) { c.fillStyle = '#4a3418'; c.fillRect(vx - 20, -8, 40, 10); c.fillStyle = '#8a6a3a'; c.fillRect(vx - 14, -12, 28, 6); }
+    },
+  });
+  return s;
+}
+
 export const STAGE_DEFS: StageDef[] = [
   { name: 'Aurelian Ruins', blurb: 'Sunrise over a toppled temple.', hazardNote: 'Moving platform', create: ruins },
   { name: 'Cinderforge Foundry', blurb: 'Lava geysers erupt from the forge floor.', hazardNote: 'Lava geysers', create: foundry },
@@ -254,4 +458,8 @@ export const STAGE_DEFS: StageDef[] = [
   { name: 'Voltage Rooftop', blurb: 'Neon rooftop with a springpad.', hazardNote: 'Lightning + springpad', create: voltage },
   { name: 'Moonlit Grove', blurb: 'Crumbling leaf platforms.', hazardNote: 'Crumbling platforms', create: grove },
   { name: 'Omega Void', blurb: 'Flat, no hazards.', hazardNote: 'None', create: voidStage },
+  { name: 'Skyrail Crossing', blurb: 'Cable towers over a mountain pass.', hazardNote: 'Express train + gondola', create: skyrail },
+  { name: 'Volcanic Core', blurb: 'Caldera arena with a rising lava tide.', hazardNote: 'Rising lava', create: volcanic },
+  { name: 'Frostspire Summit', blurb: 'Aurora-lit ice spires.', hazardNote: 'Blizzards + crumbling snow', create: frostspire },
+  { name: 'Clockwork Bastion', blurb: 'Brass fortress of turning gears.', hazardNote: 'Orbiting cogs + steam vents', create: clockwork },
 ];
