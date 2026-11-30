@@ -1,4 +1,4 @@
-// SSBU-style voiced announcer. Real recorded callouts (sliced from two studio
+// SSBU-style voiced announcer. Real recorded callouts (sliced from studio
 // takes) shout fighter names on select, count down the match, and declare the
 // winner. Plays through its own gain bus and ducks the music while speaking.
 import { audio } from './audio';
@@ -34,12 +34,16 @@ import frost from '../assets/announcer/frost.mp3';
 import vex from '../assets/announcer/vex.mp3';
 import piper from '../assets/announcer/piper.mp3';
 import talon from '../assets/announcer/talon.mp3';
+import talos from '../assets/announcer/talos.mp3';
+import seraph from '../assets/announcer/seraph.mp3';
+import skar from '../assets/announcer/skar.mp3';
+import runa from '../assets/announcer/runa.mp3';
 import surge from '../assets/announcer/surge.mp3';
 import sudden from '../assets/announcer/sudden.mp3';
 
 const URLS: Record<string, string> = {
   title, choose, ready, three, two, one, go, game, time, winner, draw, versus, timebattle, training, online, surge, sudden,
-  sol, brannoc, zephyra, orin, gorrum, thistle, jinx, dynamo, morrow, cinder, frost, vex, piper, talon,
+  sol, brannoc, zephyra, orin, gorrum, thistle, jinx, dynamo, morrow, cinder, frost, vex, piper, talon, talos, seraph, skar, runa,
 };
 const NUM: Record<string, string> = { '3': 'three', '2': 'two', '1': 'one' };
 

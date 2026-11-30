@@ -95,8 +95,10 @@ async function slice(file, keys) {
 const NAME_KEYS = ['sol', 'brannoc', 'zephyra', 'orin', 'gorrum', 'thistle', 'jinx', 'dynamo', 'morrow', 'cinder', 'frost', 'vex', 'piper', 'talon'];
 const CALL_KEYS = ['title', 'choose', 'ready', 'three', 'two', 'one', 'go', 'game', 'time', 'winner', 'draw', 'versus', 'timebattle', 'training', 'online'];
 const EXTRA_KEYS = ['surge', 'sudden'];
+const NEW_NAME_KEYS = ['talos', 'seraph', 'skar', 'runa'];
 
 await slice('audio-src/names.mp3', NAME_KEYS);
 await slice('audio-src/calls.mp3', CALL_KEYS);
 await slice('audio-src/extra.mp3', EXTRA_KEYS);
+await slice('audio-src/new-names.mp3', NEW_NAME_KEYS);
 console.log('DONE');

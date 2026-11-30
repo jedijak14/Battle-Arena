@@ -291,6 +291,7 @@ function drawParticles(c: CanvasRenderingContext2D, g: Game) {
 
 // ------------------------------------------------------------------ main
 export function renderGame(c: CanvasRenderingContext2D, g: Game, W: number, H: number, dpr: number, fps = 0) {
+  Painter.shade = g.q >= 1; // cel-shading on medium/high quality
   g.updateCamera(W / dpr, H / dpr);
   const w = W / dpr, h = H / dpr;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -391,6 +392,7 @@ function pctColor(p: number) {
 
 export function drawPortrait(c: CanvasRenderingContext2D, ci: number, cx: number, cy: number, r: number, col: string, costume = 0) {
   const f = portraitFighter(ci); f.posePreview('idle', 0);
+  Painter.shade = true;
   c.save(); c.filter = costumeFilter(costume); c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fillStyle = shade(ROSTER[ci].color, -0.6); c.fill(); c.clip();
   const s = r / 34; c.translate(cx, cy + 66 * s); c.scale(s * 0.95, s * 0.95);
   paintFighter(c, f, 0, null); c.restore();
@@ -459,6 +461,7 @@ export function drawCharPreview(c: CanvasRenderingContext2D, ci: number, w: numb
   const f = portraitFighter(ci, 1);
   c.clearRect(0, 0, w, h);
   f.posePreview(anim, t, key);
+  Painter.shade = true;
   c.save();
   c.filter = costumeFilter(costume);
   const s = (h / 158) * scale;

@@ -13,6 +13,8 @@ export interface FView {
 
 export class Painter {
   halo = false; hc = '#fff';
+  /** Cel-shading pass (top-light + core shadow). Toggled by the renderer per quality level. */
+  static shade = true;
   constructor(public c: CanvasRenderingContext2D) {}
   get det() { return !this.halo; }
   paint(fill: string) {
@@ -20,6 +22,17 @@ export class Painter {
     c.lineJoin = 'round'; c.lineCap = 'round';
     c.fillStyle = this.halo ? this.hc : fill; c.fill();
     c.lineWidth = this.halo ? 8 : 2.4; c.strokeStyle = this.halo ? this.hc : INK; c.stroke();
+    // soft directional shading clipped to this shape — gives every fighter depth
+    if (!this.halo && Painter.shade) {
+      c.save(); c.clip();
+      const g = c.createLinearGradient(0, -130, 0, 12);
+      g.addColorStop(0, 'rgba(255,255,255,0.20)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0)');
+      g.addColorStop(0.82, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(20,12,30,0.20)');
+      c.fillStyle = g; c.fillRect(-110, -150, 220, 175);
+      c.restore();
+    }
   }
   circle(x: number, y: number, r: number, fill: string) { this.c.beginPath(); this.c.arc(x, y, r, 0, TAU); this.paint(fill); }
   ell(x: number, y: number, rx: number, ry: number, rot: number, fill: string) { this.c.beginPath(); this.c.ellipse(x, y, rx, ry, rot, 0, TAU); this.paint(fill); }
@@ -103,6 +116,7 @@ export function eyes(p: Painter, v: FView, x: number, y: number, r: number, o: {
       p.c.beginPath(); p.c.ellipse(ex, y, r, r * 1.25, 0, 0, TAU); p.c.fillStyle = o.col ?? '#fff'; p.c.fill();
       p.c.lineWidth = 1.2; p.c.strokeStyle = INK; p.c.stroke();
       p.dot(ex + r * 0.35, y + r * 0.1, r * 0.55, o.pupil ?? INK);
+      p.dot(ex + r * 0.12, y - r * 0.3, r * 0.22, '#ffffff'); // catch-light glint
       if (v.atk) p.line([ex - r * 1.3, y - r * 1.9, ex + r * 1.1, y - r * 0.9], 2, INK);
     }
   }

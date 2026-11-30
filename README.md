@@ -1,6 +1,6 @@
 # Battle-Arena — Skyforge Arena
 
-A canvas platform fighter (Smash-style) with **fourteen original fighters**,
+A canvas platform fighter (Smash-style) with **eighteen original fighters**,
 thirteen hazard stages, **Skyforge Surge supers**, **sudden-death tie-breakers**,
 **alternate costumes**, stock / time / training modes, **online 1-on-1 play**, a
 voiced **SSBU-style announcer**, keyboard + gamepad + touch input, and a procedural
@@ -48,8 +48,8 @@ host's pause freezes both sides. Rematch instantly from the results screen.
 - **Voiced announcer** — a real recorded narrator shouts each fighter's name on
   select, counts down "3, 2, 1, GO!", calls "Game!" / "Time!", declares
   "The winner is… [fighter]!" (or "Draw!"), and shouts **"Surge!"** and
-  **"Sudden death!"**. Toggle + volume in Settings → Audio. 31 clips live in
-  `game/src/assets/announcer/`; `game/slice-announcer.mjs` cuts them from three
+  **"Sudden death!"**. Toggle + volume in Settings → Audio. 35 clips live in
+  `game/src/assets/announcer/`; `game/slice-announcer.mjs` cuts them from four
   studio takes (kept out of git) at MP3 frame boundaries.
 - **⚡ Skyforge Surge** — a Final-Smash-style super. Dealing and taking damage
   fills a per-fighter surge meter (shown on the HUD plate); when full the fighter
@@ -61,10 +61,17 @@ host's pause freezes both sides. Rematch instantly from the results screen.
 - **Alternate costumes** — six palette-swapped colors per fighter, chosen on the
   select screen and synced online. Implemented as a draw-time hue/saturation
   shift, so the rig art (and its black outlines) is untouched.
-- **Fourteen fighters** — Sol, Brannoc, Zephyra, Orin, Gorrum, Thistle, Jinx,
-  Dynamo, Morrow, Cinder, plus **Frost** (ice zoner), **Vex** (hex witch),
-  **Piper** (bard) and **Talon** (sky hunter), each with a unique rig, normals
-  kit and four bespoke specials.
+- **Eighteen fighters** — Sol, Brannoc, Zephyra, Orin, Gorrum, Thistle, Jinx,
+  Dynamo, Morrow, Cinder, Frost (ice zoner), Vex (hex witch), Piper (bard) and
+  Talon (sky hunter), plus **Talos** (bronze automaton tank with super armour
+  and seismic slams), **Seraph** (triple-jumping light zoner with a self-heal
+  sanctuary), **Skar** (the fastest rushdown, with a teleport slash and ambush
+  counter) and **Runa** (rune-trap zoner with homing bolts and a blink). Each
+  has a unique rig, normals kit and four bespoke specials.
+- **Cel-shaded character art** — every fighter is rendered with a clipped
+  top-light / core-shadow gradient and a catch-light glint in the eyes, giving
+  the roster a consistent, polished toon-shaded look (auto-disabled on the
+  lowest graphics setting to keep weak devices smooth).
 - **Thirteen stages** — Aurelian Ruins, Cinderforge Foundry, Aether Drift,
   Voltage Rooftop, Moonlit Grove, Omega Void, Skyrail Crossing (express train +
   gondola), Volcanic Core (rising lava tide), Frostspire Summit (blizzards +

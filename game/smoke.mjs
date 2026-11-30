@@ -192,19 +192,19 @@ for (let si = 0; si < STAGE_DEFS.length; si++) {
 // 9. roster integrity + new fighter simulation + announcer fallback
 console.log('▶ roster + new fighters + announcer');
 const { ROSTER } = await server.ssrLoadModule('/src/engine/characters.ts');
-assert(ROSTER.length === 14, 'roster has 14 fighters');
+assert(ROSTER.length === 18, 'roster has 18 fighters');
 for (const c of ROSTER) {
   assert(!!c.moves.nspec && !!c.moves.sspec && !!c.moves.uspec && !!c.moves.dspec && !!c.moves.jab1 && !!c.moves.fsmash && !!c.rig, `${c.name} has full moveset + rig`);
 }
 const { announcer } = await server.ssrLoadModule('/src/engine/announcer.ts');
 announcer.say('go'); announcer.char(10); announcer.announce('GAME!'); // must not throw without AudioContext
 assert(true, 'announcer degrades silently without audio');
-for (let ci = 10; ci < 14; ci++) {
+for (let ci = 10; ci < 18; ci++) {
   let host;
   const ctl = () => ({ ...emptyControls(), x: Math.sin(host.time * 0.04), special: host.time % 25 < 4, attack: host.time % 30 < 3, jump: host.time % 45 < 2, y: host.time % 60 < 3 ? 1 : 0 });
   const cfg = { mode: 'stock', stocks: 3, minutes: 3, stage: ci % 10, hazards: true, slots: [
     { kind: 'human', device: 'kb1', char: ci, level: 2, name: 'P1' },
-    { kind: 'human', device: 'kb2', char: (ci + 1) % 14, level: 2, name: 'P2' },
+    { kind: 'human', device: 'kb2', char: (ci + 1) % 18, level: 2, name: 'P2' },
     { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
     { kind: 'off', device: '', char: 0, level: 2, name: 'P4' }] };
   host = new Game(cfg, [ctl, () => emptyControls()]);
@@ -221,6 +221,28 @@ rmGame.zoomPunch = 1; rmGame.shakeAmt = 8;
 renderGame(nctx, rmGame, 800, 600, 1, 0);
 assert(getSettings().reduceMotion === true, 'reduce-motion render path OK');
 updateSettings({ reduceMotion: false });
+
+// cel-shading: the shade pass adds a clipped directional gradient per shape,
+// gated by Painter.shade (the renderer sets it from the graphics quality level).
+const { Painter } = await server.ssrLoadModule('/src/engine/rigs.ts');
+let gradCalls = 0;
+const countingCtx = new Proxy(makeCtx({ width: 200, height: 200 }), {
+  get(t, p) { if (p === 'createLinearGradient') return (...a) => { gradCalls++; return t.createLinearGradient(...a); }; return t[p]; },
+  set(t, p, v) { t[p] = v; return true; },
+});
+const sp = new Painter(countingCtx);
+Painter.shade = true; gradCalls = 0; sp.circle(0, 0, 20, '#ff0000');
+assert(gradCalls > 0, 'cel-shading adds a directional gradient when enabled');
+Painter.shade = false; gradCalls = 0; sp.circle(0, 0, 20, '#ff0000');
+assert(gradCalls === 0, 'cel-shading gradient skipped when disabled (low quality)');
+// both quality levels render a full match without error
+const shadeGame = new Game(mkCfg(0), [() => emptyControls(), () => emptyControls()]);
+for (let f = 0; f < 60; f++) shadeGame.step();
+shadeGame.q = 0; renderGame(nctx, shadeGame, 800, 600, 1, 0);
+shadeGame.q = 2; renderGame(nctx, shadeGame, 800, 600, 1, 0);
+const { drawPortrait } = await server.ssrLoadModule('/src/engine/render.ts');
+drawPortrait(nctx, 14, 50, 50, 24, '#d09040', 0);
+assert(Painter.shade === true, 'portraits always render cel-shaded');
 
 // 10. Skyforge Surge + Sudden Death + alternate costumes
 console.log('▶ surge / sudden death / costumes');
