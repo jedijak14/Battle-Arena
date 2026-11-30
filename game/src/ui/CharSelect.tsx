@@ -45,7 +45,7 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
     : slots;
 
   useEffect(() => { const t = setInterval(() => setPads(input.pads()), 600); return () => clearInterval(t); }, []);
-  useEffect(() => { announcer.say('choose'); }, []);
+  useEffect(() => { announcer.say('choose', 0, true); }, []);
   const previewChar = hover ?? eff[active]?.char ?? 0;
   useEffect(() => { setSeq(0); const t = setInterval(() => setSeq((s) => (s + 1) % SEQ.length), 2300); return () => clearInterval(t); }, [previewChar]);
   useEffect(() => { if (!picked) return; const t = setTimeout(() => setPicked(false), 500); return () => clearTimeout(t); }, [picked]);
@@ -98,7 +98,7 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
   };
   const cycleLevel = (i: number) => { audio.sfx('select'); setSlots(slots.map((s, j) => (j === i ? { ...s, level: (s.level % 4) + 1 } : s))); };
   const pick = (ci: number) => {
-    audio.sfx('confirm'); setPicked(true); announcer.char(ci);
+    audio.sfx('confirm'); setPicked(true); announcer.char(ci, 0, true);
     if (online) { online.onPick(ci); return; }
     const next = slots.map((s, j) => (j === active ? { ...s, char: ci } : s));
     setSlots(next);

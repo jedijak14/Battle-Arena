@@ -50,7 +50,7 @@ export function Results({ results, cfg, onRematch, onSelect, onMenu, onlineGuest
 
   useEffect(() => {
     audio.sfx('win');
-    if (win) { announcer.say('winner'); announcer.char(win.char, 1.15); }
+    if (win) { announcer.say('winner', 0, true); announcer.char(win.char); }
     else announcer.say('draw');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -98,7 +98,7 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart, netRole }: Props) {
       const at = game.announce.text;
       if (at && at !== lastAnn.current) {
         lastAnn.current = at; announcer.announce(at);
-        if (at === 'SURGE!') { const sf = game.fighters.find((f) => f.moveKey === 'surge' && f.state === 'attack'); if (sf) announcer.char(ROSTER.indexOf(sf.char), 0.5); }
+        if (at === 'SURGE!') { const sf = game.fighters.find((f) => f.moveKey === 'surge' && f.state === 'attack'); if (sf) announcer.char(ROSTER.indexOf(sf.char)); }
       }
       fpsN++; if (now - fpsT > 500) { fps = Math.round((fpsN * 1000) / (now - fpsT)); fpsN = 0; fpsT = now; }
       const dpr = canvas.width / (wrap.current?.clientWidth || canvas.width);

@@ -53,6 +53,8 @@ class Announcer {
   private bus: GainNode | null = null;
   private duckTimer: number | null = null;
   private subscribed = false;
+  private current: AudioBufferSourceNode | null = null;
+  private queue: { key: string; delay: number }[] = [];
 
   private applyVol() { if (this.bus) this.bus.gain.value = getSettings().announcerVol; }
 
@@ -74,23 +76,43 @@ class Announcer {
     }));
   }
 
-  /** Play a callout by key (e.g. 'go', 'game', 'winner'). Optional delay in seconds. */
-  say(key: string, delay = 0) {
+  /** Play a callout by key (e.g. 'go', 'game', 'winner'). Callouts queue and play one
+   *  at a time so they never talk over each other. `replace` clears anything pending
+   *  and cuts the current clip — used for menu navigation so the destination screen's
+   *  prompt is heard cleanly instead of overlapping the previous screen's callout. */
+  say(key: string, delay = 0, replace = false) {
     if (!getSettings().announcer) return;
     audio.init();
     if (!audio.ctx) return;
     this.ensure();
-    void this.loadPromise?.then(() => {
+    if (replace) { this.queue.length = 0; this.stopCurrent(); }
+    this.queue.push({ key, delay });
+    void this.loadPromise?.then(() => this.pump());
+  }
+
+  private pump() {
+    if (this.current || !audio.ctx || !this.bus) return;
+    while (this.queue.length) {
+      const { key, delay } = this.queue.shift()!;
       const buf = this.buffers.get(key);
-      if (!buf || !audio.ctx || !this.bus) return;
+      if (!buf) continue; // missing clip: skip and keep the queue moving
       const src = audio.ctx.createBufferSource(); src.buffer = buf; src.connect(this.bus);
+      this.current = src;
+      src.onended = () => { if (this.current === src) { this.current = null; this.pump(); } };
       src.start(audio.ctx.currentTime + delay);
       this.duck(buf.duration + delay);
-    });
+      return;
+    }
+  }
+
+  private stopCurrent() {
+    if (!this.current) return;
+    const s = this.current; this.current = null; s.onended = null;
+    try { s.stop(); } catch { /* already stopped */ }
   }
 
   /** Shout a fighter's name by roster index. */
-  char(ci: number, delay = 0) { const c = ROSTER[ci]; if (c) this.say(c.id, delay); }
+  char(ci: number, delay = 0, replace = false) { const c = ROSTER[ci]; if (c) this.say(c.id, delay, replace); }
 
   /** Map an in-game announce string ("3", "GO!", "GAME!"…) to a callout. */
   announce(text: string) {

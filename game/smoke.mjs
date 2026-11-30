@@ -225,6 +225,68 @@ for (const c of ROSTER) {
 const { announcer } = await server.ssrLoadModule('/src/engine/announcer.ts');
 announcer.say('go'); announcer.char(10); announcer.announce('GAME!'); // must not throw without AudioContext
 assert(true, 'announcer degrades silently without audio');
+// Announcer queue: navigation callouts must never overlap. `replace` cuts the current
+// clip and clears pending ones, so pressing Versus then landing on select hears only
+// "Choose your fighter!" — not "Versus!" and "Choose your fighter!" at the same time.
+{
+  const { audio } = await server.ssrLoadModule('/src/engine/audio.ts');
+  const { updateSettings: us, getSettings: gs } = await server.ssrLoadModule('/src/engine/settings.ts');
+  const prevAnn = gs().announcer;
+  const saved = { ctx: audio.ctx, master: audio.master, sfx: audio.sfxBus, music: audio.musicBus, bus: announcer.bus, cur: announcer.current };
+  const mkSrc = () => ({ buffer: null, connect() {}, start() {}, stop() {}, onended: null });
+  const gain = () => ({ gain: { value: 1 }, connect() {} });
+  audio.ctx = { currentTime: 0, state: 'running', createBufferSource: mkSrc, createGain: gain };
+  audio.master = gain(); audio.sfxBus = gain(); audio.musicBus = gain();
+  const vBuf = { duration: 0.4 }, cBuf = { duration: 0.4 }, wBuf = { duration: 0.4 }, sBuf = { duration: 0.4 };
+  announcer.buffers.set('versus', vBuf); announcer.buffers.set('choose', cBuf);
+  announcer.buffers.set('winner', wBuf); announcer.buffers.set('sol', sBuf);
+  announcer.loadPromise = Promise.resolve(); announcer.bus = gain();
+  us({ announcer: true });
+  announcer.say('versus'); announcer.say('choose', 0, true);
+  await new Promise((r) => setTimeout(r, 20));
+  assert(announcer.current && announcer.current.buffer === cBuf, 'announcer replace plays only the destination callout (no Versus/Choose overlap)');
+  assert(announcer.queue.length === 0, 'announcer leaves no stale callouts queued');
+  announcer.say('winner'); announcer.say('sol');
+  await new Promise((r) => setTimeout(r, 20));
+  assert(announcer.queue.length === 2, 'gameplay callouts queue behind the current clip');
+  announcer.current.onended(); // simulate the current clip finishing
+  await new Promise((r) => setTimeout(r, 20));
+  assert(announcer.current && announcer.current.buffer === wBuf, 'next queued callout plays after the previous ends');
+  announcer.current = null; announcer.queue.length = 0;
+  for (const k of ['versus', 'choose', 'winner', 'sol']) announcer.buffers.delete(k);
+  audio.ctx = saved.ctx; audio.master = saved.master; audio.sfxBus = saved.sfx; audio.musicBus = saved.music;
+  announcer.bus = saved.bus; announcer.current = saved.cur;
+  us({ announcer: prevAnn });
+}
+// Music engine: every track must schedule real, in-range notes (melody in key, pads,
+// bass, drums) without producing NaN or out-of-audio-range frequencies.
+{
+  const { audio } = await server.ssrLoadModule('/src/engine/audio.ts');
+  const saved = { ctx: audio.ctx, master: audio.master, sfx: audio.sfxBus, music: audio.musicBus, delay: audio.musicDelay, track: audio.track, step: audio.step, next: audio.nextTime };
+  const freqs = [];
+  const fparam = (v) => ({ value: v, setValueAtTime(x) { this.value = x; freqs.push(x); }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
+  const gparam = (v) => ({ value: v, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
+  const gain = () => ({ gain: gparam(1), connect() {} });
+  audio.ctx = {
+    currentTime: 0, sampleRate: 44100, state: 'running',
+    createOscillator: () => ({ type: '', frequency: fparam(440), detune: { value: 0 }, connect() {}, start() {}, stop() {} }),
+    createGain: gain,
+    createBiquadFilter: () => ({ type: '', frequency: gparam(1000), Q: { value: 1 }, connect() {} }),
+    createDelay: () => ({ delayTime: { value: 0 }, connect() {} }),
+    createBufferSource: () => ({ buffer: null, connect() {}, start() {}, stop() {} }),
+    createDynamicsCompressor: () => ({ connect() {} }),
+    destination: {},
+  };
+  audio.master = gain(); audio.sfxBus = gain(); audio.musicBus = gain(); audio.musicDelay = { delayTime: { value: 0 }, connect() {} };
+  for (let tr = 0; tr < 7; tr++) {
+    freqs.length = 0;
+    audio.track = tr; audio.step = 0; audio.nextTime = 0;
+    for (let i = 0; i < 40; i++) { audio.ctx.currentTime = i * 0.1; audio.schedule(); }
+    assert(freqs.length > 20 && freqs.every((f) => f > 20 && f < 2200), `track ${tr} schedules valid in-range notes (${freqs.length})`);
+  }
+  audio.ctx = saved.ctx; audio.master = saved.master; audio.sfxBus = saved.sfx; audio.musicBus = saved.music;
+  audio.musicDelay = saved.delay; audio.track = saved.track; audio.step = saved.step; audio.nextTime = saved.next;
+}
 for (let ci = 10; ci < 18; ci++) {
   let host;
   const ctl = () => ({ ...emptyControls(), x: Math.sin(host.time * 0.04), special: host.time % 25 < 4, attack: host.time % 30 < 3, jump: host.time % 45 < 2, y: host.time % 60 < 3 ? 1 : 0 });

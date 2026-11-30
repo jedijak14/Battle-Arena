@@ -22,7 +22,7 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline }: Props) {
   useEffect(() => { const t = setInterval(() => setShowcase((s) => (s + 1) % ROSTER.length), 4000); return () => clearInterval(t); }, []);
 
   const press = () => {
-    audio.init(); audio.sfx('go'); audio.startMusic(4); announcer.say('title');
+    audio.init(); audio.sfx('go'); audio.startMusic(4); announcer.say('title', 0, true);
     setPhase('menu');
     setTimeout(() => firstItem.current?.focus({ preventScroll: true }), 80);
   };
@@ -38,7 +38,7 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  const go = (m: MatchConfig['mode']) => { audio.init(); audio.sfx('confirm'); announcer.say(m === 'training' ? 'training' : m === 'time' ? 'timebattle' : 'versus'); onStart(m); };
+  const go = (m: MatchConfig['mode']) => { audio.init(); audio.sfx('confirm'); announcer.say(m === 'training' ? 'training' : m === 'time' ? 'timebattle' : 'versus', 0, true); onStart(m); };
   const ch = ROSTER[showcase];
 
   if (phase === 'splash') {
@@ -92,7 +92,7 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline }: Props) {
               <ChevronRightIcon className="mi-arrow" size={22} />
             </span>
           </button>
-          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#35d0ff', animationDelay: '120ms' }} onClick={() => { audio.init(); audio.sfx('confirm'); announcer.say('online'); onOnline(); }}>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#35d0ff', animationDelay: '120ms' }} onClick={() => { audio.init(); audio.sfx('confirm'); announcer.say('online', 0, true); onOnline(); }}>
             <span className="mitem-in">
               <span className="mi-icon"><GlobeIcon size={24} /></span>
               <span><span className="mi-title block text-2xl sm:text-3xl">Online</span><span className="mi-sub block text-xs">Battle a friend · room codes & network search</span></span>

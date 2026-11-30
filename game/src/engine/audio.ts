@@ -9,6 +9,7 @@ class AudioEngine {
   noiseBuf: AudioBuffer | null = null;
   lastPlay: Record<string, number> = {};
   musicTimer: number | null = null;
+  musicDelay: DelayNode | null = null;
   track = -1; step = 0; nextTime = 0;
 
   init() {
@@ -19,6 +20,12 @@ class AudioEngine {
     this.master = this.ctx.createGain(); this.sfxBus = this.ctx.createGain(); this.musicBus = this.ctx.createGain();
     const comp = this.ctx.createDynamicsCompressor();
     this.sfxBus.connect(this.master); this.musicBus.connect(this.master); this.master.connect(comp); comp.connect(this.ctx.destination);
+    // Filtered feedback delay — a send from the lead/pad voices adds space and warmth.
+    this.musicDelay = this.ctx.createDelay(1.0); this.musicDelay.delayTime.value = 0.27;
+    const fb = this.ctx.createGain(); fb.gain.value = 0.32;
+    const damp = this.ctx.createBiquadFilter(); damp.type = 'lowpass'; damp.frequency.value = 2600;
+    const wet = this.ctx.createGain(); wet.gain.value = 0.3;
+    this.musicDelay.connect(damp); damp.connect(fb); fb.connect(this.musicDelay); damp.connect(wet); wet.connect(this.musicBus);
     const len = this.ctx.sampleRate;
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
@@ -94,43 +101,124 @@ class AudioEngine {
     if (!this.ctx) return;
     if (this.track === track && this.musicTimer !== null) return;
     this.stopMusic();
-    this.track = track; this.step = 0; this.nextTime = this.ctx.currentTime + 0.1;
+    this.track = track; this.step = 0; this.nextTime = this.ctx.currentTime + 0.12;
     this.musicTimer = window.setInterval(() => this.schedule(), 80);
   }
   stopMusic() {
     if (this.musicTimer !== null) { clearInterval(this.musicTimer); this.musicTimer = null; }
     this.track = -1;
   }
+
+  // One music voice: ADSR envelope, optional lowpass warmth, vibrato, detuned chorus
+  // pair and a send into the shared delay. Much smoother than the old bare beeps.
+  private mvoice(freq: number, dur: number, type: Wave, vol: number, d: number, o: { filter?: number; attack?: number; release?: number; send?: number; vibrato?: number; detune?: number } = {}) {
+    const c = this.ctx; if (!c) return;
+    const t = c.currentTime + d;
+    const g = c.createGain();
+    const a = o.attack ?? 0.012, rel = o.release ?? 0.09;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + a);
+    g.gain.setValueAtTime(vol, t + Math.max(a, dur - rel));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const mk = (det: number) => {
+      const osc = c.createOscillator(); osc.type = type; osc.frequency.setValueAtTime(freq, t); osc.detune.value = det;
+      if (o.vibrato) { const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5.4; lg.gain.value = o.vibrato; lfo.connect(lg); lg.connect(osc.frequency); lfo.start(t); lfo.stop(t + dur + 0.1); }
+      let head: AudioNode = osc;
+      if (o.filter) { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.filter; lp.Q.value = 0.6; osc.connect(lp); head = lp; }
+      head.connect(g);
+      osc.start(t); osc.stop(t + dur + 0.12);
+    };
+    mk(o.detune ?? 0);
+    if (o.detune) mk(-o.detune);
+    g.connect(this.musicBus);
+    if (o.send && this.musicDelay) { const sg = c.createGain(); sg.gain.value = o.send; g.connect(sg); sg.connect(this.musicDelay); }
+  }
+  private pad(freqs: number[], dur: number, tr: Track, d: number) {
+    for (const f of freqs) this.mvoice(f, dur, tr.padWave, 0.045, d, { filter: 1700, attack: 0.08, release: 0.35, send: 0.12, detune: 6 });
+  }
+  private bassNote(freq: number, dur: number, tr: Track, d: number) {
+    this.mvoice(freq, dur, tr.bassWave, 0.2, d, { filter: 520, attack: 0.006, release: 0.06 });
+  }
+  private lead(freq: number, dur: number, tr: Track, d: number, vol = 0.1) {
+    this.mvoice(freq, dur, tr.leadWave, vol, d, { filter: 3600, attack: 0.014, release: 0.07, send: 0.3, vibrato: 4 });
+  }
+  private drumKit(tr: Track, st: number, s: number, d: number) {
+    if (tr.drums === 'none') return;
+    const soft = tr.drums === 'soft';
+    if (st === 0 || st === 4 || (tr.drums === 'drive' && st === 6)) this.tone(125, 0.13, 'sine', soft ? 0.32 : 0.5, -75, d, this.musicBus);
+    if (st === 2 || st === 6) this.noise(soft ? 0.09 : 0.14, soft ? 0.1 : 0.2, 3600, 950, d, 'highpass', this.musicBus);
+    if (!soft || st % 2 === 0) this.noise(0.03, st % 2 === 0 ? 0.055 : 0.035, 9000, 7200, d, 'highpass', this.musicBus);
+    if (!soft && s % 32 === 30) this.noise(0.11, 0.16, 4200, 1300, d, 'bandpass', this.musicBus);
+  }
+
   schedule() {
     const c = this.ctx; if (!c) return;
     const tr = TRACKS[this.track % TRACKS.length];
     const spb = 60 / tr.bpm / 2; // eighth notes
-    while (this.nextTime < c.currentTime + 0.3) {
+    const f = (semi: number) => 440 * Math.pow(2, (semi - 69) / 12);
+    while (this.nextTime < c.currentTime + 0.35) {
       const s = this.step, d = this.nextTime - c.currentTime;
-      const bar = Math.floor(s / 16) % tr.prog.length;
-      const root = tr.root + tr.prog[bar];
-      const f = (semi: number) => 440 * Math.pow(2, (semi - 69) / 12);
-      const st = s % 16;
-      if (st % 2 === 0 || tr.busyBass) this.tone(f(root - 24 + (st % 8 === 6 ? 7 : 0)), spb * 1.6, tr.bassWave, 0.22, 0, d, this.musicBus);
-      const lead = tr.lead[(s % tr.lead.length)];
-      if (lead >= 0 && (s / 16) % 4 >= 1) this.tone(f(root + tr.scale[lead % tr.scale.length] + 12 * Math.floor(lead / tr.scale.length)), spb * 0.9, tr.leadWave, 0.09, 0, d, this.musicBus);
-      if (st % 4 === 0) { this.tone(110, 0.12, 'sine', 0.5, -80, d, this.musicBus); }
-      if (st % 8 === 4) this.noise(0.12, 0.18, 3000, 800, d, 'highpass', this.musicBus);
-      if (st % 2 === 1) this.noise(0.03, 0.07, 9000, 7000, d, 'highpass', this.musicBus);
+      const bar = Math.floor(s / 8) % tr.prog.length; // one chord per measure
+      const chord = tr.prog[bar], triad = tr.chords[bar], st = s % 8;
+      if (st === 0) this.pad(triad.map((x) => f(tr.key + x)), spb * 7.6, tr, d);
+      // bass: root on beat 1, fifth on beat 3, busy kits add an octave pop
+      if (st === 0) this.bassNote(f(tr.key + chord - 12), spb * 3.4, tr, d);
+      else if (st === 4) this.bassNote(f(tr.key + chord + 7 - 12), spb * 3, tr, d);
+      else if (tr.busyBass && st === 6) this.bassNote(f(tr.key + chord), spb * 1.4, tr, d);
+      // lead melody stays in the global key, so it is consonant over every chord
+      const deg = tr.melody[s % tr.melody.length];
+      if (deg >= 0) this.lead(f(tr.key + scaleNote(tr.scale, deg)), spb * 0.95, tr, d);
+      // sparkle arpeggio on off-beats, an octave above the pad
+      if (tr.arp && st % 2 === 1) this.lead(f(tr.key + triad[(s >> 1) % triad.length] + 12), spb * 0.5, tr, d, 0.04);
+      this.drumKit(tr, st, s, d);
       this.step++; this.nextTime += spb;
     }
   }
 }
 
-interface Track { bpm: number; root: number; prog: number[]; scale: number[]; lead: number[]; bassWave: Wave; leadWave: Wave; busyBass?: boolean }
-const MINOR = [0, 2, 3, 5, 7, 8, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11], PENT = [0, 3, 5, 7, 10];
+interface Track {
+  bpm: number; key: number; scale: number[];
+  prog: number[];        // chord root offsets (semitones from the key)
+  chords: number[][];    // triad voicings per chord (semitones from the key)
+  melody: number[];      // scale degrees in the global key (-1 = rest, >7 = octave up)
+  bassWave: Wave; leadWave: Wave; padWave: Wave;
+  drums: 'pop' | 'rock' | 'soft' | 'drive' | 'none';
+  busyBass?: boolean; arp?: boolean;
+}
+const MINOR = [0, 2, 3, 5, 7, 8, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const scaleNote = (scale: number[], deg: number) => { const n = scale.length; return scale[((deg % n) + n) % n] + 12 * Math.floor(deg / n); };
+// Hand-composed, consonant tunes: a bright title fanfare, driving battle themes,
+// a gentle select lullaby and a hopeful adventure theme. Melodies live in one key
+// while the pads/bass move through a I–V–vi–IV style progression underneath.
 const TRACKS: Track[] = [
-  { bpm: 112, root: 62, prog: [0, -2, 3, 5], scale: MAJOR, lead: [4, -1, 2, 4, 5, -1, 4, 2, 0, -1, 2, -1, 4, 2, 1, -1], bassWave: 'triangle', leadWave: 'square' },
-  { bpm: 128, root: 57, prog: [0, 0, 5, 3], scale: MINOR, lead: [0, 2, 4, -1, 7, 4, 2, -1, 0, 2, 3, 4, -1, 2, 0, -1], bassWave: 'sawtooth', leadWave: 'square', busyBass: true },
-  { bpm: 100, root: 64, prog: [0, 5, 3, 7], scale: PENT, lead: [2, -1, -1, 4, 3, -1, 1, -1, 0, -1, 2, -1, 4, 3, -1, -1], bassWave: 'sine', leadWave: 'triangle' },
-  { bpm: 140, root: 59, prog: [0, 3, 5, 2], scale: MINOR, lead: [4, 4, -1, 2, 4, -1, 5, 4, 2, -1, 0, 2, 3, -1, 2, -1], bassWave: 'square', leadWave: 'sawtooth', busyBass: true },
-  { bpm: 90, root: 55, prog: [0, 8, 5, 7], scale: MINOR, lead: [0, -1, 2, -1, 4, -1, 2, -1, 3, -1, 2, -1, 0, -1, -1, -1], bassWave: 'triangle', leadWave: 'sine' },
-  { bpm: 120, root: 60, prog: [0, 7, 5, 3], scale: PENT, lead: [4, -1, 3, 2, 4, -1, 3, 2, 1, -1, 2, 3, 4, -1, 2, -1], bassWave: 'sawtooth', leadWave: 'square' },
+  // 0 — sunrise battle (Aurelian Ruins): adventurous D major
+  { bpm: 124, key: 62, scale: MAJOR, prog: [0, 7, 9, 5], chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]],
+    melody: [0, 0, 2, 4, 5, 4, 2, 0, 4, 4, 5, 7, 9, 7, 5, 4, 5, 5, 7, 9, 7, 5, 4, 2, 0, 2, 4, 5, 4, 2, 0, -1],
+    bassWave: 'sawtooth', leadWave: 'square', padWave: 'sawtooth', drums: 'drive', busyBass: true },
+  // 1 — forge / volcanic / bazaar: heroic A minor
+  { bpm: 132, key: 57, scale: MINOR, prog: [0, 10, 8, 10], chords: [[0, 3, 7], [10, 14, 17], [8, 12, 15], [10, 14, 17]],
+    melody: [0, 2, 3, 5, 7, 5, 3, 2, 0, 2, 3, 5, 8, 7, 5, 3, 7, 7, 8, 10, 8, 7, 5, 3, 2, 3, 5, 7, 5, 3, 2, 0],
+    bassWave: 'square', leadWave: 'sawtooth', padWave: 'sawtooth', drums: 'rock', busyBass: true },
+  // 2 — aether / skyrail / tidal: floating E major
+  { bpm: 100, key: 64, scale: MAJOR, prog: [0, 5, 0, 7], chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]],
+    melody: [4, 5, 7, 5, 4, 2, 0, -1, 2, 4, 5, 7, 9, 7, 5, 4, 7, 5, 4, 2, 4, 5, 7, 9, 7, 5, 4, 2, 0, -1, 2, -1],
+    bassWave: 'sine', leadWave: 'triangle', padWave: 'triangle', drums: 'soft', arp: true },
+  // 3 — voltage / clockwork / stormcrown: fast B minor
+  { bpm: 140, key: 59, scale: MINOR, prog: [0, 8, 3, 10], chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]],
+    melody: [0, 0, 3, 5, 7, 5, 3, 0, 2, 2, 5, 7, 10, 7, 5, 2, 3, 3, 7, 8, 7, 5, 3, 2, 0, 2, 3, 5, 3, 2, 0, -1],
+    bassWave: 'sawtooth', leadWave: 'square', padWave: 'sawtooth', drums: 'drive', busyBass: true },
+  // 4 — title screen: bright, cheerful C major fanfare
+  { bpm: 116, key: 60, scale: MAJOR, prog: [0, 7, 9, 5], chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]],
+    melody: [2, 4, 5, 4, 2, 0, 1, 2, 1, 3, 4, 3, 2, 1, -1, 1, 0, 2, 5, 4, 3, 2, 1, 0, 3, 5, 4, 3, 2, 1, 0, -1],
+    bassWave: 'triangle', leadWave: 'triangle', padWave: 'sawtooth', drums: 'pop', arp: true },
+  // 5 — character select / results: gentle F major lullaby
+  { bpm: 108, key: 65, scale: MAJOR, prog: [0, 5, 2, 7], chords: [[0, 4, 7], [5, 9, 12], [2, 5, 9], [7, 11, 14]],
+    melody: [4, 2, 0, 2, 4, 5, 4, 2, 0, 2, 4, 5, 7, 5, 4, 2, 4, 2, 0, 2, 4, 5, 7, 5, 4, 2, 1, 2, 0, -1, -1, -1],
+    bassWave: 'sine', leadWave: 'sine', padWave: 'triangle', drums: 'soft' },
+  // 6 — Valley of Light adventure: hopeful D major journey
+  { bpm: 112, key: 62, scale: MAJOR, prog: [0, 7, 9, 5], chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]],
+    melody: [0, 2, 4, 7, 5, 4, 2, 0, 2, 4, 5, 7, 9, 7, 5, 4, 5, 7, 9, 7, 9, 7, 5, 4, 2, 4, 5, 7, 5, 4, 2, 0],
+    bassWave: 'triangle', leadWave: 'triangle', padWave: 'sawtooth', drums: 'pop', arp: true },
 ];
 
 export const audio = new AudioEngine();
