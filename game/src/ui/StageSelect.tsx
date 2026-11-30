@@ -2,7 +2,7 @@ import { Backdrop } from './Backdrop';
 import { StageThumb } from './CanvasViews';
 import { STAGE_DEFS } from '../engine/stages';
 import { audio } from '../engine/audio';
-import { ChevronLeftIcon, SwordsIcon, WarningIcon } from './Icons';
+import { ChevronLeftIcon, DiceIcon, SwordsIcon, WarningIcon } from './Icons';
 import type { MatchConfig } from '../engine/types';
 
 interface Props { cfg: MatchConfig; setCfg: (c: MatchConfig) => void; onBack: () => void; onStart: () => void }
@@ -53,6 +53,7 @@ export function StageSelect({ cfg, setCfg, onBack, onStart }: Props) {
               </>
             )}
             <button className={`btn ${cfg.hazards ? 'btn-red' : 'btn-ghost'}`} onClick={() => setCfg({ ...cfg, hazards: !cfg.hazards })}>Stage hazards: {cfg.hazards ? 'ON' : 'OFF'}</button>
+            <button className="btn btn-blue" onClick={() => { audio.sfx('confirm'); setCfg({ ...cfg, stage: Math.floor(Math.random() * STAGE_DEFS.length) }); }}><DiceIcon size={17} /> Random stage</button>
             <div className="mt-1 rounded-xl bg-black/25 p-3 text-xs text-indigo-100/90">
               <div className="font-bold text-amber-200">{STAGE_DEFS[cfg.stage].name}</div>
               <div>{STAGE_DEFS[cfg.stage].blurb}</div>

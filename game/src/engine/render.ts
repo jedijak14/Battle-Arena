@@ -6,6 +6,7 @@ import { STAGE_DEFS, type Plat, type Stage } from './stages';
 import { Painter, drawRig, INK } from './rigs';
 import type { Projectile } from './types';
 import { clamp, rgba, shade, TAU } from './util';
+import { getSettings } from './settings';
 
 const rr = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
@@ -264,7 +265,7 @@ export function renderGame(c: CanvasRenderingContext2D, g: Game, W: number, H: n
   g.updateCamera(W / dpr, H / dpr);
   const w = W / dpr, h = H / dpr;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const st = g.stage, cam = g.cam, zoom = cam.zoom * (1 + g.zoomPunch);
+  const st = g.stage, cam = g.cam, zoom = cam.zoom * (1 + (getSettings().reduceMotion ? 0 : g.zoomPunch));
   st.drawBg(c, w, h, cam.x, cam.y, zoom, g.time, g.q >= 1);
   c.save();
   const sh = g.shakeAmt;

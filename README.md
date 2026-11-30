@@ -1,7 +1,7 @@
-# Battle-Arena — Aether Brawl
+# Battle-Arena — Skyforge Arena
 
-A canvas platform fighter (Smash-style) with **fourteen original fighters**, ten
-hazard stages, stock / time / training modes, **online 1-on-1 play**, a voiced
+A canvas platform fighter (Smash-style) with **fourteen original fighters**,
+thirteen hazard stages, stock / time / training modes, **online 1-on-1 play**, a voiced
 **SSBU-style announcer**, keyboard + gamepad + touch input, and a procedural
 WebAudio soundtrack. The source lives in [`game/`](game/).
 
@@ -53,10 +53,17 @@ host's pause freezes both sides. Rematch instantly from the results screen.
   Dynamo, Morrow, Cinder, plus **Frost** (ice zoner), **Vex** (hex witch),
   **Piper** (bard) and **Talon** (sky hunter), each with a unique rig, normals
   kit and four bespoke specials.
-- **Ten stages** — Aurelian Ruins, Cinderforge Foundry, Aether Drift, Voltage
-  Rooftop, Moonlit Grove, Omega Void, plus Skyrail Crossing (express train +
+- **Thirteen stages** — Aurelian Ruins, Cinderforge Foundry, Aether Drift,
+  Voltage Rooftop, Moonlit Grove, Omega Void, Skyrail Crossing (express train +
   gondola), Volcanic Core (rising lava tide), Frostspire Summit (blizzards +
-  crumbling snow) and Clockwork Bastion (orbiting cogs + steam vents).
+  crumbling snow), Clockwork Bastion (orbiting cogs + steam vents), plus
+  **Tidal Keep** (sweeping tidal wave + bobbing buoys), **Stormcrown Peak**
+  (gusts + lightning) and **Ashen Bazaar** (falling embers + crumbling awnings).
+  A "Random stage" button picks one for you.
+- **Accessibility & polish** — a *Reduce motion* option (auto-on when the device
+  prefers reduced motion) disables confetti, screen shake, camera punch and
+  spinning sunbursts; online play uses multiple public STUN servers for better
+  cross-network connections.
 - **Victory** — end-of-match winner zoom + spotlight + confetti, then a full
   results screen: winner splash, rankings, count-up stats, rematch.
 - **Touch controls** — floating analog stick with directional highlights and

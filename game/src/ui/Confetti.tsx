@@ -1,11 +1,14 @@
 // Lightweight canvas confetti for the victory screen.
 import { useEffect, useRef } from 'react';
+import { getSettings } from '../engine/settings';
 
 interface Piece { x: number; y: number; vx: number; vy: number; rot: number; vr: number; w: number; h: number; col: string; ph: number }
 
 export function Confetti({ colors, count = 130 }: { colors: string[]; count?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const reduced = getSettings().reduceMotion;
   useEffect(() => {
+    if (reduced) return;
     const c = ref.current!, ctx = c.getContext('2d')!;
     let raf = 0, W = 0, H = 0, dpr = 1;
     const resize = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = c.clientWidth; H = c.clientHeight; c.width = W * dpr; c.height = H * dpr; };
@@ -33,6 +36,7 @@ export function Confetti({ colors, count = 130 }: { colors: string[]; count?: nu
     };
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [colors, count]);
+  }, [colors, count, reduced]);
+  if (reduced) return null;
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 z-20 h-full w-full" />;
 }

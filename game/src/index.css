@@ -156,6 +156,9 @@ button:focus, [data-nav]:focus { outline: 3px solid var(--gold); outline-offset:
 @keyframes slideR { 0% { opacity: 0; transform: translateX(70vw) skewX(-6deg); } 70% { opacity: 1; transform: translateX(-14px) skewX(2deg); } 100% { transform: none; } }
 .anim-slideL { animation: slideL 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 .anim-slideR { animation: slideR 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+/* Reduce motion: stop looping decorative animation (entrance anims keep their end state) */
+.reduce-motion .rays, .reduce-motion .press-pulse { animation: none !important; }
+.reduce-motion [style*="floaty"] { animation: none !important; }
 .anim-fade { animation: fadein 0.4s ease-out both; }
 .press-pulse { animation: presspulse 1.5s ease-in-out infinite; }
 

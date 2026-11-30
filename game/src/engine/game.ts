@@ -63,7 +63,7 @@ export class Game {
   // ------------------------------------------------------------------ helpers used by moves
   snd(n: string, v = 1) { audio.sfx(n, v); this.netSoundTap?.(n, v); }
   say(text: string, t = 60) { this.announce = { text, t }; }
-  shake(a: number) { if (getSettings().screenShake) this.shakeAmt = Math.max(this.shakeAmt, a); }
+  shake(a: number) { if (getSettings().screenShake && !getSettings().reduceMotion) this.shakeAmt = Math.max(this.shakeAmt, a); }
   flash(col: string, a: number) { this.flashCol = col; this.flashA = Math.max(this.flashA, a); }
   private add(p: Partial<Particle> & Pick<Particle, 'k' | 'x' | 'y'>) {
     if (this.particles.length > (this.q === 2 ? 700 : this.q === 1 ? 350 : 150)) return;

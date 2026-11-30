@@ -1,4 +1,4 @@
-// The AETHER BRAWL logo: two stacked words with a thick ink stroke behind a
+// The SKYFORGE ARENA logo: two stacked words with a thick ink stroke behind a
 // hot gradient fill, an italic racing slant, and the signature cross-slash.
 interface Props { className?: string; cross?: boolean; tag?: string }
 
@@ -29,8 +29,8 @@ export function GameLogo({ className = '', cross = true, tag }: Props) {
     <div className={`relative inline-block ${className}`} style={{ transform: 'skewX(-6deg)' }}>
       {cross && <CrossSlash className="absolute -right-[0.5em] -top-[0.42em] h-[0.9em] w-[0.9em] opacity-95" style={{ filter: 'drop-shadow(0 4px 0 rgba(22,18,31,0.9))' }} />}
       <div className="font-display italic" style={{ fontSize: 'inherit' }}>
-        <div style={{ fontSize: '0.58em', letterSpacing: '0.14em' }}><Word text="AETHER" /></div>
-        <div style={{ fontSize: '1em', letterSpacing: '0.015em' }}><Word text="BRAWL" indent /></div>
+        <div style={{ fontSize: '0.52em', letterSpacing: '0.05em' }}><Word text="SKYFORGE" /></div>
+        <div style={{ fontSize: '1em', letterSpacing: '0.015em' }}><Word text="ARENA" indent /></div>
       </div>
       {tag && (
         <div className="mt-[0.14em] inline-block border-2 border-[#16121f] bg-[#16121f] px-[0.5em] py-[0.12em] font-ui text-[0.16em] font-bold uppercase tracking-[0.34em] text-amber-300" style={{ transform: 'skewX(6deg)', boxShadow: '0 3px 0 rgba(22,18,31,0.8)' }}>

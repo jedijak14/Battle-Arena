@@ -140,6 +140,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             <div className="grid max-w-2xl gap-2">
               <div className="rounded-xl bg-black/25 p-3"><div className="mb-2 text-sm font-bold">Graphics quality <span className="text-[11px] font-normal text-indigo-200/80">(particles, backgrounds, resolution)</span></div><div className="grid grid-cols-3 gap-2">{(['low', 'medium', 'high'] as const).map((q) => <button key={q} className={`btn !py-1.5 text-sm ${s.quality === q ? 'btn-primary' : 'btn-ghost'}`} onClick={() => updateSettings({ quality: q })}>{q}</button>)}</div></div>
               <Toggle label="Screen shake" value={s.screenShake} onChange={(v) => updateSettings({ screenShake: v })} />
+              <Toggle label="Reduce motion" hint="Turns off confetti, screen shake, camera punch and spinning sunbursts. Auto-on if your device prefers reduced motion." value={s.reduceMotion} onChange={(v) => updateSettings({ reduceMotion: v })} />
               <Toggle label="Show FPS counter" value={s.showFps} onChange={(v) => updateSettings({ showFps: v })} />
               <Slider label="Hit-stop amount" value={s.hitstopScale} min={0} max={1.6} step={0.1} onChange={(v) => updateSettings({ hitstopScale: v })} fmt={(v) => v.toFixed(1) + '×'} />
             </div>

@@ -146,8 +146,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
         g.addColorStop(0, '#fffbe0'); g.addColorStop(0.32, '#ffe27a'); g.addColorStop(0.55, '#ffb02e'); g.addColorStop(0.78, '#ff7a1f'); g.addColorStop(1, '#ff3d55');
         c.fillStyle = g; c.fillText(txt, x, y);
       };
-      word('AETHER', size * 0.56, -size * 0.62, -size * 0.16);
-      word('BRAWL', size, size * 0.12, size * 0.1);
+      word('SKYFORGE', size * 0.5, -size * 0.62, -size * 0.16);
+      word('ARENA', size, size * 0.12, size * 0.1);
       // cross accent
       c.save(); c.translate(size * 1.62, -size * 0.95); c.rotate(0.32);
       const r = size * 0.3;

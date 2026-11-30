@@ -1,4 +1,4 @@
-// Ten stages ("rooms") with distinct layouts, backgrounds and interactive hazards.
+// Thirteen stages ("rooms") with distinct layouts, backgrounds and interactive hazards.
 import type { Game } from './game';
 import type { StageHazardBox } from './types';
 import { TAU, rgba } from './util';
@@ -451,6 +451,154 @@ function clockwork(): Stage {
   return s;
 }
 
+// ------------------------------------------------------------------ 11. Tidal Keep
+function tidal(): Stage {
+  const rng = mulberry(41);
+  const drops = Array.from({ length: 70 }, () => ({ x: rng() * 1600, y: rng() * 900, p: rng() * 6 }));
+  const buoyA = plat(-230, -120, 110, 'metal', { moving: true }), buoyB = plat(230, -120, 110, 'metal', { moving: true });
+  const waveAt = (t: number) => {
+    const cyc = 720, idx = Math.floor(t / cyc), ph = t % cyc, dir = idx % 2 ? -1 : 1;
+    if (ph < 400 || ph >= 520) return null;
+    const k = (ph - 400) / 120;
+    return { x: dir > 0 ? -820 + k * 1640 : 820 - k * 1640, dir };
+  };
+  const s: Stage = base({
+    name: 'Tidal Keep', blurb: 'A sea fortress lashed by rain. Bobbing buoys offer footing — until a tidal wave sweeps the deck.',
+    theme: { top: '#7a9ab0', body: '#3a5468', edge: '#bfe4f0', plat: '#5a6a78', platTop: '#ffd23a', taper: 80 }, track: 2,
+    blast: { l: -1080, r: 1080, t: -860, b: 720 },
+    solids: [{ x: -300, y: 0, w: 600, h: 75 }],
+    plats: [buoyA, buoyB, plat(0, -250, 120, 'stone')],
+    spawns: [{ x: -180, y: 0 }, { x: 180, y: 0 }, { x: -70, y: 0 }, { x: 70, y: 0 }],
+    cam: { l: -660, r: 660, t: -520, b: 320 },
+    update(_g, t) {
+      const ay = -120 + Math.sin(t / 55) * 14, by = -120 + Math.sin(t / 55 + 2) * 14;
+      buoyA.dy = ay - buoyA.y; buoyA.y = ay; buoyA.dx = 0;
+      buoyB.dy = by - buoyB.y; buoyB.y = by; buoyB.dx = 0;
+      s.hazards = []; s.warn = [];
+      const cyc = 720, idx = Math.floor(t / cyc), ph = t % cyc, dir = idx % 2 ? -1 : 1;
+      if (ph >= 320 && ph < 400) s.warn.push({ x: dir > 0 ? -760 : 620, y: -40, w: 140, h: 70, col: '#3ad0ff', a: 0.3 + 0.6 * Math.abs(Math.sin(ph * 0.4)) });
+      const w = waveAt(t);
+      if (w) s.hazards.push({ id: 6000 + idx, x: w.x - 70, y: -70, w: 140, h: 130, dmg: 10, bkb: 7, ks: 0.8, ang: 55, col: '#3ad0ff' });
+    },
+    drawBg(c, W, H, cx, _cy, _z, t, hq) {
+      grad(c, H, [[0, '#2a3a5a'], [0.5, '#4a6a8a'], [1, '#6a8aa0']]); c.fillRect(0, 0, W, H);
+      c.fillStyle = 'rgba(200,220,235,0.5)';
+      for (let i = 0; i < 6; i++) { const x = ((i * 320 + t * 0.2 + par(cx, 1, 0.08)) % (W + 400)) - 200, y = H * (0.12 + (i % 3) * 0.08); for (let j = 0; j < 3; j++) { c.beginPath(); c.ellipse(x + j * 40, y + (j % 2) * 8, 60, 18, 0, 0, TAU); c.fill(); } }
+      // distant sea
+      c.fillStyle = '#2a4a6a'; c.fillRect(0, H * 0.72, W, H * 0.28);
+      c.strokeStyle = 'rgba(180,220,240,0.3)'; c.lineWidth = 2;
+      for (let i = 0; i < 5; i++) { const y = H * 0.76 + i * 18; c.beginPath(); for (let x = 0; x <= W; x += 30) c.lineTo(x, y + Math.sin(x * 0.03 + t * 0.04 + i) * 4); c.stroke(); }
+      if (hq) { c.strokeStyle = 'rgba(200,225,245,0.4)'; c.lineWidth = 1.4; c.beginPath(); for (const d of drops) { const x = (d.x + t * 2 + par(cx, 1, 0.1)) % W, y = (d.y + t * 14) % H; c.moveTo(x, y); c.lineTo(x - 3, y + 13); } c.stroke(); }
+    },
+    drawDeco(c, t) {
+      // waterline at the base
+      c.fillStyle = 'rgba(40,90,130,0.85)'; c.fillRect(-1080, 60, 2160, 200);
+      c.fillStyle = 'rgba(180,225,245,0.5)';
+      for (let i = 0; i < 16; i++) { const x = -1000 + i * 130 + Math.sin(t * 0.05 + i) * 12; c.beginPath(); c.ellipse(x, 62, 36, 5, 0, 0, TAU); c.fill(); }
+      // buoy ropes
+      for (const b of [buoyA, buoyB]) { c.strokeStyle = '#2a3a4a'; c.lineWidth = 3; c.beginPath(); c.moveTo(b.x, b.y + 8); c.lineTo(b.x, 70); c.stroke(); c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(b.x, b.y + 14, 6, 0, TAU); c.fill(); }
+      // tidal wave
+      const w = waveAt(t);
+      if (w) {
+        c.save(); c.translate(w.x, 0); c.scale(w.dir, 1);
+        const g = c.createLinearGradient(0, -70, 0, 60); g.addColorStop(0, '#bfeaff'); g.addColorStop(0.4, '#3ad0ff'); g.addColorStop(1, '#1a6a9a');
+        c.fillStyle = g; c.beginPath(); c.moveTo(-70, 60); c.quadraticCurveTo(-70, -60, 10, -68); c.quadraticCurveTo(70, -60, 70, 60); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.ellipse(20, -60, 40, 12, -0.3, 0, TAU); c.fill();
+        c.restore();
+      }
+    },
+  });
+  return s;
+}
+
+// ------------------------------------------------------------------ 12. Stormcrown Peak
+function stormcrown(): Stage {
+  const rng = mulberry(67);
+  const peaks = Array.from({ length: 11 }, (_, i) => ({ x: i * 220 - 1200, h: 180 + rng() * 280, w: 130 + rng() * 110 }));
+  const cols = [-220, -110, 0, 110, 220];
+  const s: Stage = base({
+    name: 'Stormcrown Peak', blurb: 'A windswept summit under a thunderhead. Narrow footing, howling gusts, and lightning that marks its target.',
+    theme: { top: '#6a7a8a', body: '#3a4452', edge: '#c8d8e8', plat: '#4a5462', platTop: '#9fdcff', taper: 110 }, track: 3,
+    blast: { l: -1050, r: 1050, t: -880, b: 700 },
+    solids: [{ x: -260, y: 0, w: 520, h: 80 }],
+    plats: [plat(-180, -140, 100, 'stone'), plat(180, -140, 100, 'stone'), plat(0, -270, 90, 'stone')],
+    cam: { l: -640, r: 640, t: -560, b: 320 },
+    update(g, t) {
+      s.hazards = []; s.warn = [];
+      const cyc = 420, idx = Math.floor(t / cyc), ph = t % cyc, cx = cols[Math.abs((idx * 5 + 2) % 5)];
+      if (ph >= 250 && ph < 320) s.warn.push({ x: cx - 22, y: -720, w: 44, h: 724, col: '#ff3a3a', a: 0.15 + 0.35 * Math.abs(Math.sin(ph * 0.35)) });
+      if (ph >= 320 && ph < 334) { s.hazards.push({ id: 7000 + idx, x: cx - 24, y: -720, w: 48, h: 724, dmg: 11, bkb: 7, ks: 0.75, ang: 70, col: '#fffbb0' }); if (ph === 320) { g.snd('thunder'); g.shake(6); g.flash('#ffffff', 0.5); } }
+      const wp = t % 760, dir = Math.floor(t / 760) % 2 ? 1 : -1;
+      if (wp > 460 && wp < 680) s.wind = { x: 0, dir, str: 0.2, on: true };
+      else s.wind = wp > 400 && wp <= 460 ? { x: 0, dir, str: 0, on: false } : null;
+    },
+    drawBg(c, W, H, cx, _cy, _z, t, hq) {
+      grad(c, H, [[0, '#1a2030'], [0.5, '#3a4a5a'], [1, '#5a6a7a']]); c.fillRect(0, 0, W, H);
+      // thunderhead
+      c.fillStyle = 'rgba(20,26,38,0.85)';
+      for (let i = 0; i < 7; i++) { const x = W * i / 6 + par(cx, 1, 0.04), y = H * 0.16 + (i % 2) * 20; c.beginPath(); c.ellipse(x, y, 130, 46, 0, 0, TAU); c.fill(); }
+      for (const [k, col, by] of [[0.12, '#2a3442', 0.82], [0.26, '#1a222e', 0.96]] as [number, string, number][]) {
+        c.fillStyle = col;
+        for (const p of peaks) { const x = W / 2 + p.x + par(cx, 1, k), y = H * by; c.beginPath(); c.moveTo(x - p.w, y + 300); c.lineTo(x, y - p.h); c.lineTo(x + p.w, y + 300); c.closePath(); c.fill(); }
+      }
+      if (hq) { c.strokeStyle = 'rgba(200,220,240,0.35)'; c.lineWidth = 1.4; c.beginPath(); for (let i = 0; i < 70; i++) { const x = (i * 83 + t * 4) % W, y = (i * 47 + t * 17) % H; c.moveTo(x, y); c.lineTo(x - 4, y + 15); } c.stroke(); }
+      if (s.wind?.on && hq) { c.strokeStyle = 'rgba(220,235,250,0.5)'; c.lineWidth = 2; for (let i = 0; i < 14; i++) { const y = (i * 61 + 10) % H, x = (((t * 26 * s.wind.dir + i * 197) % (W + 200)) + W + 200) % (W + 200) - 100; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 80 * s.wind.dir, y); c.stroke(); } }
+    },
+  });
+  return s;
+}
+
+// ------------------------------------------------------------------ 13. Ashen Bazaar
+function bazaar(): Stage {
+  const rng = mulberry(91);
+  const stalls = Array.from({ length: 9 }, (_, i) => ({ x: i * 180 - 800, w: 90 + rng() * 50, h: 70 + rng() * 50, hue: rng() > 0.5 ? '#e86b3a' : '#d9a83a' }));
+  const lanterns = Array.from({ length: 12 }, () => ({ x: rng() * 1600, y: rng() * 200 + 40, p: rng() * 6 }));
+  const cols = [-280, -140, 0, 140, 280];
+  const s = base({
+    name: 'Ashen Bazaar', blurb: 'A dusk market under a rain of embers. Fabric awnings crumble underfoot; burning coals fall where the warning glows.',
+    theme: { top: '#c89a5a', body: '#7a5230', edge: '#ffd88a', plat: '#8a6a3a', platTop: '#ff8a3a', taper: 70 }, track: 1,
+    blast: { l: -1060, r: 1060, t: -880, b: 700 },
+    solids: [{ x: -340, y: 0, w: 680, h: 75 }],
+    plats: [plat(-210, -130, 120, 'leaf', { crumble: true }), plat(210, -130, 120, 'leaf', { crumble: true }), plat(0, -250, 120, 'leaf', { crumble: true })],
+    cam: { l: -640, r: 640, t: -560, b: 320 },
+    update(_g, t) {
+      for (const p of s.plats) {
+        if (!p.crumble) continue;
+        if (p.active) { if (p.occ) p.crumbleT++; else p.crumbleT = Math.max(0, p.crumbleT - 0.5); if (p.crumbleT > 55) { p.active = false; p.respawnT = 250; p.crumbleT = 0; } }
+        else { p.respawnT--; if (p.respawnT <= 0) { p.active = true; p.crumbleT = 0; } }
+        p.occ = false;
+      }
+      s.hazards = []; s.warn = [];
+      const cyc = 380, idx = Math.floor(t / cyc), ph = t % cyc, cx = cols[Math.abs((idx * 3 + 1) % 5)];
+      if (ph >= 200 && ph < 280) s.warn.push({ x: cx - 26, y: -700, w: 52, h: 704, col: '#ff6a1a', a: 0.2 + 0.5 * Math.abs(Math.sin(ph * 0.3)) });
+      if (ph >= 280 && ph < 340) s.hazards.push({ id: 8000 + idx, x: cx - 28, y: -700, w: 56, h: 704, dmg: 9, bkb: 6, ks: 0.7, ang: 78, col: '#ff8a3a' });
+    },
+    drawBg(c, W, H, cx, _cy, _z, t, hq) {
+      grad(c, H, [[0, '#3a2030'], [0.5, '#8a4a30'], [1, '#d98a4a']]); c.fillRect(0, 0, W, H);
+      c.fillStyle = 'rgba(255,220,150,0.85)'; c.beginPath(); c.arc(W * 0.7 + par(cx, 1, 0.02), H * 0.3, H * 0.08, 0, TAU); c.fill();
+      for (const st of stalls) {
+        const x = W / 2 + st.x + par(cx, 1, 0.18), y = H * 0.82;
+        c.fillStyle = '#4a3020'; c.fillRect(x, y - st.h, st.w, st.h + 200);
+        c.fillStyle = st.hue; c.beginPath(); c.moveTo(x - 12, y - st.h); c.lineTo(x + st.w / 2, y - st.h - 26); c.lineTo(x + st.w + 12, y - st.h); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(255,230,160,0.5)'; c.fillRect(x + st.w * 0.3, y - st.h + 14, st.w * 0.4, st.h * 0.5);
+      }
+      if (hq) for (const l of lanterns) { const x = (l.x + par(cx, 1, 0.1) + 4000) % (W + 100), y = l.y + Math.sin(t * 0.03 + l.p) * 6; c.fillStyle = `rgba(255,${150 + (l.p * 20) % 80},60,${0.6 + 0.3 * Math.sin(t * 0.06 + l.p)})`; c.beginPath(); c.ellipse(x, y, 6, 8, 0, 0, TAU); c.fill(); }
+      if (hq) { c.fillStyle = 'rgba(255,180,90,0.5)'; for (let i = 0; i < 24; i++) { const x = (i * 97 + t * 0.6) % W, y = H - ((i * 53 + t * (0.7 + (i % 3) * 0.3)) % (H * 0.7)); c.fillRect(x, y, 2, 2); } }
+    },
+    drawDeco(c, t) {
+      // falling ember in the active column
+      const cyc = 380, idx = Math.floor(t / cyc), ph = t % cyc, cx = cols[Math.abs((idx * 3 + 1) % 5)];
+      if (ph >= 280 && ph < 340) {
+        const k = (ph - 280) / 60, y = -700 + k * 760;
+        const g = c.createRadialGradient(cx, y, 0, cx, y, 30); g.addColorStop(0, '#fff2a0'); g.addColorStop(0.5, '#ff8a3a'); g.addColorStop(1, 'rgba(255,80,20,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(cx, y, 30, 0, TAU); c.fill();
+        c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(cx, y, 9, 0, TAU); c.fill();
+      }
+    },
+  });
+  return s;
+}
+
 export const STAGE_DEFS: StageDef[] = [
   { name: 'Aurelian Ruins', blurb: 'Sunrise over a toppled temple.', hazardNote: 'Moving platform', create: ruins },
   { name: 'Cinderforge Foundry', blurb: 'Lava geysers erupt from the forge floor.', hazardNote: 'Lava geysers', create: foundry },
@@ -462,4 +610,7 @@ export const STAGE_DEFS: StageDef[] = [
   { name: 'Volcanic Core', blurb: 'Caldera arena with a rising lava tide.', hazardNote: 'Rising lava', create: volcanic },
   { name: 'Frostspire Summit', blurb: 'Aurora-lit ice spires.', hazardNote: 'Blizzards + crumbling snow', create: frostspire },
   { name: 'Clockwork Bastion', blurb: 'Brass fortress of turning gears.', hazardNote: 'Orbiting cogs + steam vents', create: clockwork },
+  { name: 'Tidal Keep', blurb: 'Rain-lashed sea fortress with bobbing buoys.', hazardNote: 'Sweeping tidal wave', create: tidal },
+  { name: 'Stormcrown Peak', blurb: 'Windswept summit under a thunderhead.', hazardNote: 'Gusts + lightning', create: stormcrown },
+  { name: 'Ashen Bazaar', blurb: 'Dusk market under a rain of embers.', hazardNote: 'Falling embers + crumbling awnings', create: bazaar },
 ];

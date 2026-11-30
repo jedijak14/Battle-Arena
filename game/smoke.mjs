@@ -164,6 +164,7 @@ const { Game } = await server.ssrLoadModule('/src/engine/game.ts');
 const { takeSnap, applySnap } = await server.ssrLoadModule('/src/net/snapshot.ts');
 const { renderGame } = await server.ssrLoadModule('/src/engine/render.ts');
 const { STAGE_DEFS } = await server.ssrLoadModule('/src/engine/stages.ts');
+assert(STAGE_DEFS.length === 13, 'stage roster has 13 areas');
 const { emptyControls } = await server.ssrLoadModule('/src/engine/types.ts');
 const mkCfg = (stage) => ({ mode: 'stock', stocks: 3, minutes: 3, stage, hazards: true, slots: [
   { kind: 'human', device: 'kb1', char: stage % 10, level: 2, name: 'P1' },
@@ -211,6 +212,15 @@ for (let ci = 10; ci < 14; ci++) {
   renderGame(nctx, host, 800, 600, 1, 0);
   assert(true, `${ROSTER[ci].name} specials sim + render OK`);
 }
+// reduce-motion render path (camera punch gated, no shake)
+const { getSettings, updateSettings } = await server.ssrLoadModule('/src/engine/settings.ts');
+updateSettings({ reduceMotion: true });
+const rmGame = new Game(mkCfg(11), [() => emptyControls(), () => emptyControls()]);
+for (let f = 0; f < 200; f++) rmGame.step();
+rmGame.zoomPunch = 1; rmGame.shakeAmt = 8;
+renderGame(nctx, rmGame, 800, 600, 1, 0);
+assert(getSettings().reduceMotion === true, 'reduce-motion render path OK');
+updateSettings({ reduceMotion: false });
 
 await server.close();
 if (errors.length) { console.error('\n✗ runtime errors:\n' + errors.join('\n')); process.exit(1); }

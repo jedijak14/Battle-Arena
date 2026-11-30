@@ -11,6 +11,7 @@ import { OnlineWaiting, VsSplash } from './ui/VsSplash';
 import { useMenuNav } from './ui/menuNav';
 import { input } from './engine/input';
 import { audio } from './engine/audio';
+import { getSettings, subscribeSettings } from './engine/settings';
 import { localDevice, online, useOnline } from './net/online';
 import type { FighterResult, MatchConfig, PlayerSlot } from './engine/types';
 
@@ -36,6 +37,9 @@ export default function App() {
   const [onlineCfg, setOnlineCfg] = useState<MatchConfig>({ mode: 'stock', stocks: 3, minutes: 3, stage: 0, slots: [], hazards: true });
   const [netMatchKey, setNetMatchKey] = useState(0);
   useEffect(() => { if (ol.phase === 'vs') setNetMatchKey((k) => k + 1); }, [ol.phase]);
+  const [reduceMotion, setReduceMotion] = useState(getSettings().reduceMotion);
+  useEffect(() => subscribeSettings(() => setReduceMotion(getSettings().reduceMotion)), []);
+  const rootCls = `fixed inset-0 overflow-hidden bg-[#0b0820] ${reduceMotion ? 'reduce-motion' : ''}`;
 
   const netSlots: PlayerSlot[] = [
     { kind: 'human', device: onlineDevice, char: ol.myChar, level: 2, name: 'P1' },
@@ -71,7 +75,7 @@ export default function App() {
   // ---------------------------------------------------------------- online tree
   if (ol.active) {
     return (
-      <div className="fixed inset-0 overflow-hidden bg-[#0b0820]">
+      <div className={rootCls}>
         {ol.phase === 'waiting' && <OnlineScreen onBack={() => setScreen('title')} />}
         {ol.phase === 'select' && (
           <CharSelect
@@ -98,7 +102,7 @@ export default function App() {
 
   // ---------------------------------------------------------------- local tree
   return (
-    <div className="fixed inset-0 overflow-hidden bg-[#0b0820]">
+    <div className={rootCls}>
       {screen === 'intro' && <Intro onDone={() => setScreen('title')} />}
       {screen === 'title' && <TitleScreen onStart={start} onSettings={() => setScreen('settings')} onIntro={() => setScreen('intro')} onOnline={() => setScreen('online')} />}
       {screen === 'online' && <OnlineScreen onBack={() => setScreen('title')} />}

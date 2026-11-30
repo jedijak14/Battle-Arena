@@ -8,7 +8,7 @@ export type PadLayout = 'xbox' | 'playstation' | 'switch' | 'generic';
 export interface Settings {
   master: number; sfx: number; music: number; announcer: boolean; announcerVol: number;
   quality: 'low' | 'medium' | 'high';
-  screenShake: boolean; showFps: boolean; touchScale: number; touchOpacity: number;
+  screenShake: boolean; reduceMotion: boolean; showFps: boolean; touchScale: number; touchOpacity: number;
   deadzone: number; tapJump: boolean;
   kb1: KbMap; kb2: KbMap; pad: PadMap; padPreset: 'standard' | 'nintendo';
   hitstopScale: number;
@@ -28,8 +28,9 @@ export const KB2: KbMap = {
 export const PAD_STANDARD: PadMap = { attack: 0, special: 1, jump: 2, shield: 5, grab: 7, smash: 3 };
 export const PAD_NINTENDO: PadMap = { attack: 1, special: 0, jump: 3, shield: 5, grab: 7, smash: 2 };
 
+const PREFERS_REDUCED = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEFAULTS: Settings = {
-  master: 0.7, sfx: 0.8, music: 0.45, announcer: true, announcerVol: 0.95, quality: 'high', screenShake: true, showFps: false,
+  master: 0.7, sfx: 0.8, music: 0.45, announcer: true, announcerVol: 0.95, quality: 'high', screenShake: true, reduceMotion: PREFERS_REDUCED, showFps: false,
   touchScale: 1, touchOpacity: 0.75, deadzone: 0.18, tapJump: true,
   kb1: { ...KB1 }, kb2: { ...KB2 }, pad: { ...PAD_STANDARD }, padPreset: 'standard', hitstopScale: 1,
 };

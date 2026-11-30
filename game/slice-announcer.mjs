@@ -47,7 +47,7 @@ function segments(pcm, sampleRate, expect) {
     rms[i] = Math.sqrt(s / win); peak = Math.max(peak, rms[i]);
   }
   const thr = Math.max(0.006, peak * 0.04);
-  const minGap = 16; // >=160ms of quiet splits shouts
+  const minGap = 12; // >=120ms of quiet splits shouts
   const bounds = []; // sample positions of gap centers
   let run = 0;
   for (let i = 0; i < n; i++) {

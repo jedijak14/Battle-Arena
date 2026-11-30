@@ -6,6 +6,13 @@ export type NetMsg = Record<string, unknown> & { t: string };
 type Handler = (m: NetMsg) => void;
 
 const PREFIX = 'aetherbrawl-v1-';
+// Extra public STUN servers improve NAT traversal across networks (PeerJS adds
+// Google STUN by default; Cloudflare adds a second independent path).
+const PEER_OPTS = { debug: 0, config: { iceServers: [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+] } };
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const makeCode = () => Array.from({ length: 5 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -50,7 +57,7 @@ export class Room {
   host(code: string): Promise<void> {
     this.role = 'host'; this.code = code;
     return new Promise((resolve, reject) => {
-      const peer = new Peer(PREFIX + code, { debug: 0 });
+      const peer = new Peer(PREFIX + code, PEER_OPTS);
       this.peer = peer;
       const to = window.setTimeout(() => reject(new Error('Signalling server unreachable. Check your connection and try again.')), 12000);
       peer.on('open', () => { window.clearTimeout(to); resolve(); });
@@ -72,7 +79,7 @@ export class Room {
   join(code: string): Promise<void> {
     this.role = 'guest'; this.code = code;
     return new Promise((resolve, reject) => {
-      const peer = new Peer({ debug: 0 });
+      const peer = new Peer(PEER_OPTS);
       this.peer = peer;
       let settled = false;
       const to = window.setTimeout(() => { if (!settled) { settled = true; reject(new Error('Room not found or host unreachable.')); this.close(''); } }, 14000);
