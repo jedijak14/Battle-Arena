@@ -92,6 +92,7 @@ class AudioEngine {
       case 'bounce': this.tone(200, 0.25, 'sine', 0.3 * v, 500); break;
       case 'thunder': this.noise(0.6, 0.6 * v, 5000, 100); this.tone(60, 0.5, 'sawtooth', 0.3 * v, -30); break;
       case 'win': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.3, 'square', 0.12 * v, 0, i * 0.12)); break;
+      case 'lose': [392, 330, 262].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.1 * v, 0, i * 0.16)); break;
       default: this.tone(440, 0.05, 'square', 0.05);
     }
   }

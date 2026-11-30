@@ -1,11 +1,11 @@
 # Battle-Arena — Skyforge Arena
 
 A canvas platform fighter (Smash-style) with **eighteen original fighters**,
-thirteen hazard stages, **Skyforge Surge supers**, **sudden-death tie-breakers**,
-**alternate costumes**, **battlefield items**, stock / time / training modes,
-**online 1-on-1 play**, a voiced **SSBU-style announcer**, keyboard + gamepad +
-touch input, and a procedural WebAudio soundtrack. The source lives in
-[`game/`](game/).
+thirteen hazard stages, the **Valley of Light** solo adventure, **Skyforge Surge
+supers**, **sudden-death tie-breakers**, **alternate costumes**, **battlefield
+items**, stock / time / training modes, **online 1-on-1 play**, a voiced
+**SSBU-style announcer**, keyboard + gamepad + touch input, and a procedural
+WebAudio soundtrack. The source lives in [`game/`](game/).
 
 ## Run it
 
@@ -42,8 +42,16 @@ host's pause freezes both sides. Rematch instantly from the results screen.
 - **Opening cinematic** — SSBU-style intro: light streak, fighter cut-ins,
   roster lineup, clash, logo slam. Any button skips; replay from the title
   menu ("Intro").
-- **Title flow** — "Press Start" splash → main menu (Versus / Online /
-  Time Battle / Training / Intro / Settings / How to Play).
+- **Title flow** — "Press Start" splash → main menu (Versus / Valley of Light /
+  Online / Time Battle / Training / Intro / Settings / How to Play).
+- **☀ Valley of Light** — a Kirby-flavoured solo adventure. A shadow has dimmed
+  the valley's **13 beacons** (one per stage). Pick a hero, travel a winding
+  world map, and win a battle at each beacon to relight it — the sky, sun and
+  hills literally brighten as the light returns. Guardians ramp from Easy to
+  Expert toward the final boss, the **Umbral Heart** (Morrow in the Omega Void).
+  Story beats before every fight, encouraging "try again" messaging on losses,
+  a celebration + New Journey on full clear, and progress + hero saved to
+  localStorage. Dedicated adventure music track.
 - **SSBU-style character select** — portrait mosaic with live player cursors
   (P1–P4 or YOU/OPP online), big fighter art + dossier, player token plates.
 - **Voiced announcer** — a real recorded narrator shouts each fighter's name on

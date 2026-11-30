@@ -5,15 +5,16 @@ import { CharCanvas } from './CanvasViews';
 import { ROSTER } from '../engine/characters';
 import { audio } from '../engine/audio';
 import { announcer } from '../engine/announcer';
-import { SwordsIcon, TimerIcon, TargetIcon, GearIcon, QuestionIcon, FilmIcon, ChevronRightIcon, XIcon, KeyboardIcon, GamepadIcon, TouchIcon, BoltIcon, GlobeIcon } from './Icons';
+import { SwordsIcon, TimerIcon, TargetIcon, GearIcon, QuestionIcon, FilmIcon, ChevronRightIcon, XIcon, KeyboardIcon, GamepadIcon, TouchIcon, BoltIcon, GlobeIcon, SunIcon } from './Icons';
+import { lightPct } from '../engine/adventure';
 import type { MatchConfig } from '../engine/types';
 
-interface Props { onStart: (mode: MatchConfig['mode']) => void; onSettings: () => void; onIntro: () => void; onOnline: () => void }
+interface Props { onStart: (mode: MatchConfig['mode']) => void; onSettings: () => void; onIntro: () => void; onOnline: () => void; onAdventure: () => void }
 
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 1);
 const SHOW_MOVES = ['fsmash', 'uspec', 'sspec', 'dspec'];
 
-export function TitleScreen({ onStart, onSettings, onIntro, onOnline }: Props) {
+export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventure }: Props) {
   const [phase, setPhase] = useState<'splash' | 'menu'>('splash');
   const [help, setHelp] = useState(false);
   const [showcase, setShowcase] = useState(() => Math.floor(Math.random() * ROSTER.length));
@@ -92,21 +93,28 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline }: Props) {
               <ChevronRightIcon className="mi-arrow" size={22} />
             </span>
           </button>
-          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#35d0ff', animationDelay: '120ms' }} onClick={() => { audio.init(); audio.sfx('confirm'); announcer.say('online', 0, true); onOnline(); }}>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#ffd86a', animationDelay: '120ms' }} onClick={() => { audio.init(); audio.sfx('confirm'); announcer.say('ready', 0, true); onAdventure(); }}>
+            <span className="mitem-in">
+              <span className="mi-icon"><SunIcon size={24} /></span>
+              <span><span className="mi-title block text-2xl sm:text-3xl">Valley of Light</span><span className="mi-sub block text-xs">{lightPct() > 0 ? `Adventure · ${lightPct()}% of the valley relit — welcome back!` : 'Adventure · relight the valley, one beacon at a time'}</span></span>
+              <ChevronRightIcon className="mi-arrow" size={22} />
+            </span>
+          </button>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#35d0ff', animationDelay: '180ms' }} onClick={() => { audio.init(); audio.sfx('confirm'); announcer.say('online', 0, true); onOnline(); }}>
             <span className="mitem-in">
               <span className="mi-icon"><GlobeIcon size={24} /></span>
               <span><span className="mi-title block text-2xl sm:text-3xl">Online</span><span className="mi-sub block text-xs">Battle a friend · room codes & network search</span></span>
               <ChevronRightIcon className="mi-arrow" size={22} />
             </span>
           </button>
-          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#b58aff', animationDelay: '180ms' }} onClick={() => go('time')}>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#b58aff', animationDelay: '240ms' }} onClick={() => go('time')}>
             <span className="mitem-in">
               <span className="mi-icon"><TimerIcon size={24} /></span>
               <span><span className="mi-title block text-2xl sm:text-3xl">Time Battle</span><span className="mi-sub block text-xs">Most KOs before the clock hits zero</span></span>
               <ChevronRightIcon className="mi-arrow" size={22} />
             </span>
           </button>
-          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#4ade80', animationDelay: '240ms' }} onClick={() => go('training')}>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#4ade80', animationDelay: '300ms' }} onClick={() => go('training')}>
             <span className="mitem-in">
               <span className="mi-icon"><TargetIcon size={24} /></span>
               <span><span className="mi-title block text-2xl sm:text-3xl">Training</span><span className="mi-sub block text-xs">Lab combos, hitboxes & frame data</span></span>
@@ -114,7 +122,7 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline }: Props) {
             </span>
           </button>
 
-          <div className="anim-rise mt-1 grid grid-cols-3 gap-2" style={{ animationDelay: '300ms' }}>
+          <div className="anim-rise mt-1 grid grid-cols-3 gap-2" style={{ animationDelay: '360ms' }}>
             <button className="mitem mitem-sm" style={{ ['--mi-col' as string]: '#ff8a1f' }} onClick={() => { audio.init(); audio.sfx('select'); onIntro(); }}>
               <span className="mitem-in"><span className="mi-icon"><FilmIcon size={16} /></span><span className="mi-title text-sm">Intro</span></span>
             </button>
@@ -127,9 +135,9 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline }: Props) {
           </div>
         </nav>
 
-        <div className="anim-rise flex max-w-md items-center gap-2 text-white/45" style={{ animationDelay: '360ms' }}>
+        <div className="anim-rise flex max-w-md items-center gap-2 text-white/45" style={{ animationDelay: '420ms' }}>
           <BoltIcon size={14} className="text-amber-400/70" />
-          <span className="font-ui text-[11px] font-bold uppercase tracking-[0.22em]">18 original fighters · 13 stages · online & local play</span>
+          <span className="font-ui text-[11px] font-bold uppercase tracking-[0.22em]">18 fighters · 13 stages · adventure · online & local play</span>
         </div>
       </div>
 
@@ -167,6 +175,7 @@ function HowTo({ onClose }: { onClose: () => void }) {
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-amber-300">⚡ Skyforge Surge</h3><p className="text-indigo-100/90">Dealing and taking damage fills your <b>surge meter</b> (the glowing bar on your HUD plate). When it's full your fighter pulses and shows <b>SURGE READY</b> — press <kbd>Shield</kbd> + <kbd>Special</kbd> (<kbd>L</kbd>+<kbd>K</kbd>) to unleash an invulnerable elemental nova that launches everyone nearby. The CPU uses it too!</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-fuchsia-300">Costumes & Sudden Death</h3><p className="text-indigo-100/90">Pick one of <b>6 alternate colors</b> per fighter on the select screen (synced online). If a match ends in a tie, it goes to <b>Sudden Death</b>: everyone at 300% with one stock — first KO wins.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-emerald-300">Battlefield Items</h3><p className="text-indigo-100/90">Pickups drop onto the stage during Stock &amp; Time matches (toggle them in Stage &amp; Rules). Walk over one to grab it: <b>❤ Heart</b> heals 30%, <b>⚡ Surge Cell</b> adds +50 surge, <b>» Speed Boot</b> boosts your speed, and <b>★ Star</b> makes you briefly invincible. The CPU grabs them too!</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-amber-300">☀ Valley of Light</h3><p className="text-indigo-100/90">A solo adventure! A shadow has dimmed the valley's <b>13 beacons</b>. Pick your hero, travel the map, and win a battle at each beacon to relight it — the whole valley brightens as you go. Guardians grow tougher toward the <b>Umbral Heart</b>, the final boss. Progress saves automatically, so you can leave and come back anytime. Losing just means try again — the valley believes in you!</p></div>
         </div>
       </div>
     </div>

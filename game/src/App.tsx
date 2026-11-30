@@ -8,14 +8,17 @@ import { Results } from './ui/Results';
 import { SettingsScreen } from './ui/SettingsScreen';
 import { OnlineScreen } from './ui/OnlineScreen';
 import { OnlineWaiting, VsSplash } from './ui/VsSplash';
+import { AdventureMap } from './ui/AdventureMap';
 import { useMenuNav } from './ui/menuNav';
 import { input } from './engine/input';
 import { audio } from './engine/audio';
 import { getSettings, subscribeSettings } from './engine/settings';
+import { NODES, getSave, recordResult, type AdventureNode } from './engine/adventure';
+import { ROSTER } from './engine/characters';
 import { localDevice, online, useOnline } from './net/online';
 import type { FighterResult, MatchConfig, PlayerSlot } from './engine/types';
 
-type Screen = 'intro' | 'title' | 'online' | 'select' | 'stage' | 'match' | 'results' | 'settings';
+type Screen = 'intro' | 'title' | 'online' | 'select' | 'stage' | 'match' | 'results' | 'settings' | 'adventure';
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 1);
 
 const defaultSlots = (): PlayerSlot[] => [
@@ -31,6 +34,8 @@ export default function App() {
   const [cfg, setCfg] = useState<MatchConfig>({ mode: 'stock', stocks: 3, minutes: 3, stage: 0, slots: defaultSlots(), hazards: true, items: true });
   const [results, setResults] = useState<FighterResult[]>([]);
   const [matchKey, setMatchKey] = useState(0);
+  // adventure (Valley of Light): the node being challenged, null outside adventure
+  const [advNode, setAdvNode] = useState<AdventureNode | null>(null);
   // online state
   const ol = useOnline();
   const [onlineDevice, setOnlineDevice] = useState(localDevice);
@@ -55,19 +60,37 @@ export default function App() {
       if (ol.phase === 'select' || ol.phase === 'stage' || ol.phase === 'results' || ol.phase === 'waiting') audio.startMusic(5);
       return;
     }
-    if (screen !== 'match') { if (screen === 'title' || screen === 'select' || screen === 'stage' || screen === 'online') audio.startMusic(screen === 'title' ? 4 : 5); }
+    if (screen !== 'match') {
+      if (screen === 'adventure') audio.startMusic(6);
+      else if (screen === 'title' || screen === 'select' || screen === 'stage' || screen === 'online') audio.startMusic(screen === 'title' ? 4 : 5);
+    }
   }, [screen, ol.phase, ol.active]);
 
   const start = useCallback((mode: MatchConfig['mode']) => {
     let s = slots;
     if (mode === 'training') s = slots.map((x, i) => (i === 0 ? (x.kind === 'human' ? x : { ...x, kind: 'human' as const, device: isTouch ? 'touch' : 'kb1' }) : i === 1 ? { ...x, kind: 'cpu' as const } : { ...x, kind: 'off' as const }));
-    setSlots(s); setCfg((c) => ({ ...c, mode: mode === 'training' ? 'training' : mode })); setScreen('select');
+    setSlots(s); setAdvNode(null); setCfg((c) => ({ ...c, mode: mode === 'training' ? 'training' : mode })); setScreen('select');
   }, [slots]);
 
   const begin = () => {
     const named = slots.map((s, i) => ({ ...s, name: s.kind === 'cpu' ? 'CPU' + (i + 1) : 'P' + (i + 1) }));
     const finalSlots = cfg.mode === 'training' ? named.map((s, i) => (i > 1 ? { ...s, kind: 'off' as const } : s)) : named;
-    setCfg({ ...cfg, slots: finalSlots }); setMatchKey((k) => k + 1); setScreen('match');
+    setAdvNode(null); setCfg({ ...cfg, slots: finalSlots }); setMatchKey((k) => k + 1); setScreen('match');
+  };
+
+  // Valley of Light: launch a beacon battle with the saved hero vs the node's guardian
+  const startAdventure = (node: AdventureNode) => {
+    const pads = input.pads();
+    const device = pads.length ? 'pad' + pads[0].index : isTouch ? 'touch' : 'kb1';
+    const s: PlayerSlot[] = [
+      { kind: 'human', device, char: getSave().hero, level: 2, name: 'HERO' },
+      { kind: 'cpu', device: '', char: node.foe, level: node.level, name: node.boss ? 'UMBRA' : ROSTER[node.foe].name },
+      { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
+      { kind: 'off', device: '', char: 0, level: 2, name: 'P4' },
+    ];
+    setAdvNode(node);
+    setCfg({ mode: 'stock', stocks: node.id === 0 ? 1 : node.boss || node.level >= 4 ? 3 : 2, minutes: 3, stage: node.stage, slots: s, hazards: node.id >= 2, items: true });
+    setMatchKey((k) => k + 1); setScreen('match');
   };
 
   const leaveOnline = () => { online.leave(); setScreen('title'); };
@@ -104,13 +127,24 @@ export default function App() {
   return (
     <div className={rootCls}>
       {screen === 'intro' && <Intro onDone={() => setScreen('title')} />}
-      {screen === 'title' && <TitleScreen onStart={start} onSettings={() => setScreen('settings')} onIntro={() => setScreen('intro')} onOnline={() => setScreen('online')} />}
+      {screen === 'title' && <TitleScreen onStart={start} onSettings={() => setScreen('settings')} onIntro={() => setScreen('intro')} onOnline={() => setScreen('online')} onAdventure={() => setScreen('adventure')} />}
       {screen === 'online' && <OnlineScreen onBack={() => setScreen('title')} />}
       {screen === 'settings' && <SettingsScreen onBack={() => setScreen('title')} />}
+      {screen === 'adventure' && <AdventureMap onBack={() => setScreen('title')} onBattle={startAdventure} />}
       {screen === 'select' && <CharSelect slots={slots} setSlots={setSlots} mode={cfg.mode} onBack={() => setScreen('title')} onNext={() => setScreen('stage')} />}
       {screen === 'stage' && <StageSelect cfg={cfg} setCfg={setCfg} onBack={() => setScreen('select')} onStart={begin} />}
-      {screen === 'match' && <MatchScreen key={matchKey} cfg={cfg} onEnd={(r) => { setResults(r); setScreen('results'); audio.startMusic(5); }} onQuit={() => setScreen('title')} onRestart={() => setMatchKey((k) => k + 1)} />}
-      {screen === 'results' && <Results results={results} cfg={cfg} onRematch={() => { setMatchKey((k) => k + 1); setScreen('match'); }} onSelect={() => setScreen('select')} onMenu={() => setScreen('title')} />}
+      {screen === 'match' && <MatchScreen key={matchKey} cfg={cfg} onEnd={(r) => {
+        setResults(r);
+        if (advNode) { recordResult(advNode.id, r.some((x) => x.winner && !x.cpu)); audio.startMusic(6); }
+        else audio.startMusic(5);
+        setScreen('results');
+      }} onQuit={() => setScreen(advNode ? 'adventure' : 'title')} onRestart={() => setMatchKey((k) => k + 1)} />}
+      {screen === 'results' && <Results results={results} cfg={cfg}
+        adventure={advNode ? { node: advNode, won: results.some((x) => x.winner && !x.cpu), hasNext: advNode.id < NODES.length - 1 } : undefined}
+        onNext={() => { if (advNode && advNode.id < NODES.length - 1) startAdventure(NODES[advNode.id + 1]); }}
+        onRematch={() => { setMatchKey((k) => k + 1); setScreen('match'); }}
+        onSelect={() => setScreen(advNode ? 'adventure' : 'select')}
+        onMenu={() => setScreen(advNode ? 'adventure' : 'title')} />}
     </div>
   );
 }

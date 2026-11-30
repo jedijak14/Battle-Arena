@@ -240,3 +240,38 @@ export const LinkIcon = (p: IconProps) => (
     <path d="M9.5 14.5 14.5 9.5M8 12l-2.8 2.8a3.8 3.8 0 0 0 5.4 5.4L13.4 17.4M10.6 6.6l2.8-2.8a3.8 3.8 0 0 1 5.4 5.4L16 12" />
   </Base>
 );
+
+export const SunIcon = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx={12} cy={12} r={4.2} />
+    <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19" />
+  </Base>
+);
+
+export const MapIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" />
+    <path d="M9 4v14M15 6v14" />
+  </Base>
+);
+
+export const StarIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.2 6L12 16.7 6.5 19.6l1.2-6L3.2 9.4l6.1-.8L12 3Z" />
+  </Base>
+);
+
+export const LockIcon = (p: IconProps) => (
+  <Base {...p}>
+    <rect x={5} y={10.5} width={14} height={9.5} rx={2} />
+    <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    <circle cx={12} cy={15} r={1.3} fill="currentColor" stroke="none" />
+  </Base>
+);
+
+export const SparkleIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M12 3c.7 3.9 2.1 5.3 6 6-3.9.7-5.3 2.1-6 6-.7-3.9-2.1-5.3-6-6 3.9-.7 5.3-2.1 6-6Z" />
+    <path d="M18.5 14.5c.3 1.7.9 2.3 2.6 2.6-1.7.3-2.3.9-2.6 2.6-.3-1.7-.9-2.3-2.6-2.6 1.7-.3 2.3-.9 2.6-2.6Z" strokeWidth={1.6} />
+  </Base>
+);

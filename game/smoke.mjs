@@ -158,6 +158,56 @@ assert(/Codes only|Directory online/.test(text()), 'directory status shown (grac
 await click(findBtn(/Menu/i));
 assert(/Press Start|Tap to Start|Versus/i.test(text()), 'back to title from online lobby');
 
+// 7b. Valley of Light adventure: engine rules + map UI + battle + retry loop
+console.log('▶ valley of light adventure');
+const adv = await server.ssrLoadModule('/src/engine/adventure.ts');
+adv.resetAdventure();
+assert(adv.NODES.length === 13, 'adventure has 13 beacon nodes');
+assert(new Set(adv.NODES.map((n) => n.stage)).size === 13, 'every stage appears exactly once on the trail');
+assert(adv.NODES.every((n) => n.foe >= 0 && n.foe < 18 && n.level >= 1 && n.level <= 4), 'foes + difficulty curve valid');
+assert(adv.NODES[12].boss === true, 'final node is the Umbral Heart boss');
+assert(adv.isUnlocked(0) && !adv.isUnlocked(1), 'only the first beacon starts unlocked');
+adv.recordResult(5, true);
+assert(!adv.isCleared(5), 'out-of-order clears are rejected');
+adv.recordResult(0, true);
+assert(adv.isCleared(0) && adv.isUnlocked(1), 'clearing beacon 1 unlocks beacon 2');
+assert(JSON.parse(localStorage.getItem('skyforge.adventure.v1')).cleared.includes(0), 'progress persists to localStorage');
+adv.setHero(17); assert(adv.getSave().hero === 17, 'hero choice persists');
+adv.setHero(99); assert(adv.getSave().hero === 17, 'invalid hero rejected');
+adv.resetAdventure();
+assert(adv.lightPct() === 0 && adv.getSave().hero === 17, 'reset clears beacons but keeps the hero');
+
+if (!findBtn(/Valley of Light/i)) await key('Enter'); // splash → menu
+await click(findBtn(/Valley of Light/i));
+assert(/VALLEY OF LIGHT/.test(text()), 'adventure map mounted');
+assert(/Valley Gate/.test(text()) && /Umbral Heart/.test(text()), 'beacon trail rendered');
+assert(/0\/13/.test(text()), 'light meter starts at zero');
+await click(findBtn(/The Umbral Heart/i));
+assert(/previous beacon/i.test(text()), 'locked beacon shows guidance instead of a battle');
+await click(findBtn(/Valley Gate/i));
+assert(/shadow crept in/i.test(text()) && findBtn(/Battle!/i), 'beacon story modal + battle button');
+await click(findBtn(/Battle!/i));
+assert(document.querySelector('canvas'), 'adventure battle started');
+let advResults = false;
+for (let i = 0; i < 400 && !advResults; i++) {
+  pump(60);
+  await new Promise((r) => setTimeout(r, 1));
+  if (/BEACON RELIT!|SO CLOSE!/.test(text())) advResults = true;
+}
+assert(advResults, 'adventure battle reached the beacon report');
+assert(/Try Again!/i.test(text()) && /Valley Map/i.test(text()), 'encouraging retry options after a loss');
+assert(!adv.isCleared(0), 'a loss does not relight the beacon');
+await click(findBtn(/Valley Map/i));
+assert(/VALLEY OF LIGHT/.test(text()), 'back to the valley map');
+for (let i = 0; i < 13; i++) adv.recordResult(i, true);
+await tick();
+assert(adv.allCleared() && adv.lightPct() === 100, 'full clear restores all the light');
+assert(/VALLEY SHINES AGAIN/.test(text()), 'celebration banner on full clear');
+await click(findBtn(/New Journey/i));
+assert(adv.lightPct() === 0, 'new journey resets the valley');
+await click(findBtn(/Title/i));
+assert(/Press Start|Tap to Start|Versus/i.test(text()), 'back to title from the valley');
+
 // 8. netcode: host sim → snapshot → guest apply → render, on every stage
 console.log('▶ netcode snapshot round-trip (all stages)');
 const { Game } = await server.ssrLoadModule('/src/engine/game.ts');
