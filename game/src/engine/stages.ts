@@ -9,7 +9,8 @@ export interface Plat {
   crumble?: boolean; active: boolean; crumbleT: number; respawnT: number; occ: boolean; moving?: boolean; style: 'stone' | 'metal' | 'leaf' | 'cloud' | 'neon';
 }
 export interface Ledge { x: number; y: number; side: -1 | 1; taken: number }
-export interface Theme { top: string; body: string; edge: string; plat: string; platTop: string; taper: number }
+export type GroundStyle = 'ruins' | 'forge' | 'sky' | 'roof' | 'grove' | 'void' | 'rail' | 'basalt' | 'ice' | 'brass' | 'coral' | 'peak' | 'market';
+export interface Theme { top: string; body: string; edge: string; plat: string; platTop: string; taper: number; ground?: GroundStyle }
 
 export interface Stage {
   name: string; blurb: string; theme: Theme; track: number;
@@ -53,7 +54,7 @@ function ruins(): Stage {
   const mover = plat(0, -250, 130, 'stone', { moving: true });
   return base({
     name: 'Aurelian Ruins', blurb: 'Sunrise over a toppled temple. A drifting stone slab hovers above the arena.',
-    theme: { top: '#7fb86a', body: '#9a7a62', edge: '#d8c0a0', plat: '#b99a7a', platTop: '#e6d2b0', taper: 150 }, track: 0,
+    theme: { ground: 'ruins', top: '#7fb86a', body: '#9a7a62', edge: '#d8c0a0', plat: '#b99a7a', platTop: '#e6d2b0', taper: 150 }, track: 0,
     solids: [{ x: -340, y: 0, w: 680, h: 70 }],
     plats: [plat(-215, -130, 140), plat(215, -130, 140), mover],
     update(_g, t) { const nx = Math.sin(t / 150) * 120; mover.dx = nx - (mover.x); mover.x = nx; mover.dy = 0; },
@@ -81,7 +82,7 @@ function foundry(): Stage {
   const geys = [-210, 0, 210];
   const s = base({
     name: 'Cinderforge Foundry', blurb: 'Lava geysers crack open and erupt through the forge floor. Watch the glowing fissures!',
-    theme: { top: '#5a5a66', body: '#3a3440', edge: '#8a8a98', plat: '#4a4652', platTop: '#ff8a3a', taper: 60 }, track: 1,
+    theme: { ground: 'forge', top: '#5a5a66', body: '#3a3440', edge: '#8a8a98', plat: '#4a4652', platTop: '#ff8a3a', taper: 60 }, track: 1,
     blast: { l: -1000, r: 1000, t: -820, b: 560 },
     solids: [{ x: -390, y: 0, w: 780, h: 80 }],
     plats: [plat(-250, -140, 120, 'metal'), plat(250, -140, 120, 'metal'), plat(0, -245, 110, 'metal')],
@@ -125,7 +126,7 @@ function aether(): Stage {
   const orbA = plat(-260, -90, 110, 'cloud', { moving: true }), orbB = plat(260, -90, 110, 'cloud', { moving: true });
   const s: Stage = base({
     name: 'Aether Drift', blurb: 'A tiny sky island with two orbiting cloud pads. Periodic crosswinds shove fighters around.',
-    theme: { top: '#9be07a', body: '#8a6a52', edge: '#e0f0d0', plat: '#eaf6ff', platTop: '#ffffff', taper: 170 }, track: 2,
+    theme: { ground: 'sky', top: '#9be07a', body: '#8a6a52', edge: '#e0f0d0', plat: '#eaf6ff', platTop: '#ffffff', taper: 170 }, track: 2,
     blast: { l: -1150, r: 1150, t: -900, b: 800 },
     solids: [{ x: -200, y: 0, w: 400, h: 50 }],
     plats: [orbA, orbB, plat(0, -230, 110, 'cloud')],
@@ -159,7 +160,7 @@ function voltage(): Stage {
   const cols = [-340, -170, 0, 170, 340];
   const s: Stage = base({
     name: 'Voltage Rooftop', blurb: 'Neon skyline rooftop. Springpad in the middle; lightning strikes telegraphed in red.',
-    theme: { top: '#3c3a52', body: '#232136', edge: '#2fe8ff', plat: '#2a2842', platTop: '#ff2fa8', taper: 0 }, track: 3,
+    theme: { ground: 'roof', top: '#3c3a52', body: '#232136', edge: '#2fe8ff', plat: '#2a2842', platTop: '#ff2fa8', taper: 0 }, track: 3,
     blast: { l: -1050, r: 1050, t: -840, b: 640 },
     solids: [{ x: -430, y: 0, w: 860, h: 110 }],
     plats: [plat(-290, -125, 120, 'neon'), plat(290, -125, 120, 'neon'), plat(0, -215, 170, 'neon')],
@@ -204,7 +205,7 @@ function grove(): Stage {
   const flies = Array.from({ length: 24 }, () => ({ x: rng() * 1600, y: rng() * 700, p: rng() * 6 }));
   return base({
     name: 'Moonlit Grove', blurb: 'Glowing leaf platforms crumble if you stand on them too long, then regrow.',
-    theme: { top: '#4aa86a', body: '#4a3a2a', edge: '#b8ffb0', plat: '#2f8a4a', platTop: '#8affa8', taper: 90 }, track: 4,
+    theme: { ground: 'grove', top: '#4aa86a', body: '#4a3a2a', edge: '#b8ffb0', plat: '#2f8a4a', platTop: '#8affa8', taper: 90 }, track: 4,
     solids: [{ x: -320, y: 0, w: 640, h: 80 }],
     plats: [plat(-200, -125, 120, 'leaf', { crumble: true }), plat(200, -125, 120, 'leaf', { crumble: true }), plat(0, -240, 130, 'leaf', { crumble: true })],
     update(_g) {
@@ -236,7 +237,7 @@ function voidStage(): Stage {
   const stars = Array.from({ length: 140 }, () => ({ x: rng(), y: rng(), s: rng() * 2 + 0.4, p: rng() * 6 }));
   return base({
     name: 'Omega Void', blurb: 'A flat, hazard-free battlefield at the edge of reality. Pure fundamentals.',
-    theme: { top: '#c9c3e8', body: '#2a2250', edge: '#e8e2ff', plat: '#3a3070', platTop: '#b0a8ff', taper: 120 }, track: 5,
+    theme: { ground: 'void', top: '#c9c3e8', body: '#2a2250', edge: '#e8e2ff', plat: '#3a3070', platTop: '#b0a8ff', taper: 120 }, track: 5,
     solids: [{ x: -380, y: 0, w: 760, h: 60 }], plats: [],
     drawBg(c, W, H, cx, _cy, _z, t, hq) {
       grad(c, H, [[0, '#06030f'], [0.6, '#1d0e48'], [1, '#42186a']]); c.fillRect(0, 0, W, H);
@@ -261,7 +262,7 @@ function skyrail(): Stage {
   };
   const s: Stage = base({
     name: 'Skyrail Crossing', blurb: 'Two cable towers over a mountain pass. Ride the gondola — and mind the express train.',
-    theme: { top: '#8a9ab0', body: '#4a5468', edge: '#c8d8e8', plat: '#5a6478', platTop: '#ffd23a', taper: 90 }, track: 2,
+    theme: { ground: 'rail', top: '#8a9ab0', body: '#4a5468', edge: '#c8d8e8', plat: '#5a6478', platTop: '#ffd23a', taper: 90 }, track: 2,
     blast: { l: -1100, r: 1100, t: -860, b: 700 },
     solids: [{ x: -430, y: -40, w: 210, h: 120 }, { x: 220, y: -40, w: 210, h: 120 }],
     plats: [gondola, plat(0, -300, 110, 'neon')],
@@ -317,7 +318,7 @@ function volcanic(): Stage {
   const lavaAt = (t: number) => 320 - 360 * Math.pow(0.5 + 0.5 * Math.sin((t / 900) * TAU - Math.PI / 2), 1.6);
   const s: Stage = base({
     name: 'Volcanic Core', blurb: 'A caldera arena where the lava tide rises and falls. Keep to the high platforms when it surges.',
-    theme: { top: '#6a4a3a', body: '#3a2420', edge: '#ff8a3a', plat: '#4a3028', platTop: '#ffb347', taper: 70 }, track: 1,
+    theme: { ground: 'basalt', top: '#6a4a3a', body: '#3a2420', edge: '#ff8a3a', plat: '#4a3028', platTop: '#ffb347', taper: 70 }, track: 1,
     blast: { l: -1050, r: 1050, t: -880, b: 760 },
     solids: [{ x: -270, y: -60, w: 540, h: 90 }],
     plats: [plat(-210, -200, 120, 'metal'), plat(210, -200, 120, 'metal'), plat(0, -310, 110, 'metal')],
@@ -354,7 +355,7 @@ function frostspire(): Stage {
   const slider = plat(0, -250, 120, 'cloud', { moving: true });
   const s: Stage = base({
     name: 'Frostspire Summit', blurb: 'Aurora-lit ice spires. Snow platforms crumble, and blizzard gusts sweep the summit.',
-    theme: { top: '#bfe8ff', body: '#5a7a9a', edge: '#e8f8ff', plat: '#a8d8f0', platTop: '#ffffff', taper: 130 }, track: 4,
+    theme: { ground: 'ice', top: '#bfe8ff', body: '#5a7a9a', edge: '#e8f8ff', plat: '#a8d8f0', platTop: '#ffffff', taper: 130 }, track: 4,
     blast: { l: -1080, r: 1080, t: -880, b: 740 },
     solids: [{ x: -310, y: 0, w: 620, h: 75 }],
     plats: [plat(-200, -130, 120, 'cloud', { crumble: true }), plat(200, -130, 120, 'cloud', { crumble: true }), slider],
@@ -399,7 +400,7 @@ function clockwork(): Stage {
   const vents = [-280, 280];
   const s: Stage = base({
     name: 'Clockwork Bastion', blurb: 'A brass fortress of turning gears. Orbiting cog platforms and steam vents keep you moving.',
-    theme: { top: '#c8a86a', body: '#6a5230', edge: '#ffd88a', plat: '#8a6a3a', platTop: '#ffd23a', taper: 60 }, track: 3,
+    theme: { ground: 'brass', top: '#c8a86a', body: '#6a5230', edge: '#ffd88a', plat: '#8a6a3a', platTop: '#ffd23a', taper: 60 }, track: 3,
     blast: { l: -1060, r: 1060, t: -880, b: 700 },
     solids: [{ x: -340, y: 0, w: 680, h: 85 }],
     plats: gears,
@@ -464,7 +465,7 @@ function tidal(): Stage {
   };
   const s: Stage = base({
     name: 'Tidal Keep', blurb: 'A sea fortress lashed by rain. Bobbing buoys offer footing — until a tidal wave sweeps the deck.',
-    theme: { top: '#7a9ab0', body: '#3a5468', edge: '#bfe4f0', plat: '#5a6a78', platTop: '#ffd23a', taper: 80 }, track: 2,
+    theme: { ground: 'coral', top: '#7a9ab0', body: '#3a5468', edge: '#bfe4f0', plat: '#5a6a78', platTop: '#ffd23a', taper: 80 }, track: 2,
     blast: { l: -1080, r: 1080, t: -860, b: 720 },
     solids: [{ x: -300, y: 0, w: 600, h: 75 }],
     plats: [buoyA, buoyB, plat(0, -250, 120, 'stone')],
@@ -518,7 +519,7 @@ function stormcrown(): Stage {
   const cols = [-220, -110, 0, 110, 220];
   const s: Stage = base({
     name: 'Stormcrown Peak', blurb: 'A windswept summit under a thunderhead. Narrow footing, howling gusts, and lightning that marks its target.',
-    theme: { top: '#6a7a8a', body: '#3a4452', edge: '#c8d8e8', plat: '#4a5462', platTop: '#9fdcff', taper: 110 }, track: 3,
+    theme: { ground: 'peak', top: '#6a7a8a', body: '#3a4452', edge: '#c8d8e8', plat: '#4a5462', platTop: '#9fdcff', taper: 110 }, track: 3,
     blast: { l: -1050, r: 1050, t: -880, b: 700 },
     solids: [{ x: -260, y: 0, w: 520, h: 80 }],
     plats: [plat(-180, -140, 100, 'stone'), plat(180, -140, 100, 'stone'), plat(0, -270, 90, 'stone')],
@@ -556,7 +557,7 @@ function bazaar(): Stage {
   const cols = [-280, -140, 0, 140, 280];
   const s = base({
     name: 'Ashen Bazaar', blurb: 'A dusk market under a rain of embers. Fabric awnings crumble underfoot; burning coals fall where the warning glows.',
-    theme: { top: '#c89a5a', body: '#7a5230', edge: '#ffd88a', plat: '#8a6a3a', platTop: '#ff8a3a', taper: 70 }, track: 1,
+    theme: { ground: 'market', top: '#c89a5a', body: '#7a5230', edge: '#ffd88a', plat: '#8a6a3a', platTop: '#ff8a3a', taper: 70 }, track: 1,
     blast: { l: -1060, r: 1060, t: -880, b: 700 },
     solids: [{ x: -340, y: 0, w: 680, h: 75 }],
     plats: [plat(-210, -130, 120, 'leaf', { crumble: true }), plat(210, -130, 120, 'leaf', { crumble: true }), plat(0, -250, 120, 'leaf', { crumble: true })],

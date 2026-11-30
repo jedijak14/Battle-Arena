@@ -165,6 +165,13 @@ const { takeSnap, applySnap } = await server.ssrLoadModule('/src/net/snapshot.ts
 const { renderGame } = await server.ssrLoadModule('/src/engine/render.ts');
 const { STAGE_DEFS } = await server.ssrLoadModule('/src/engine/stages.ts');
 assert(STAGE_DEFS.length === 13, 'stage roster has 13 areas');
+// Stage differentiation: every arena must declare a distinct ground surface style so the
+// main terrain reads as a different place (not one recoloured rectangle).
+{
+  const grounds = STAGE_DEFS.map(d => d.create().theme.ground);
+  assert(grounds.every(g => !!g), 'every stage declares a ground style');
+  assert(new Set(grounds).size === 13, `13 distinct ground styles (${new Set(grounds).size})`);
+}
 const { emptyControls } = await server.ssrLoadModule('/src/engine/types.ts');
 const mkCfg = (stage) => ({ mode: 'stock', stocks: 3, minutes: 3, stage, hazards: true, slots: [
   { kind: 'human', device: 'kb1', char: stage % 10, level: 2, name: 'P1' },
@@ -195,6 +202,25 @@ const { ROSTER } = await server.ssrLoadModule('/src/engine/characters.ts');
 assert(ROSTER.length === 18, 'roster has 18 fighters');
 for (const c of ROSTER) {
   assert(!!c.moves.nspec && !!c.moves.sspec && !!c.moves.uspec && !!c.moves.dspec && !!c.moves.jab1 && !!c.moves.fsmash && !!c.rig, `${c.name} has full moveset + rig`);
+}
+// Animation variety: every normal must use a real pose template, the roster must span
+// many distinct animation signatures (not one shared moveset), and hitboxes must follow
+// the striking limb of the chosen pose so attacks connect where they visibly swing.
+{
+  const { TEMPLATES } = await server.ssrLoadModule('/src/engine/pose.ts');
+  const NK = ['jab1', 'jab2', 'jab3', 'ftilt', 'utilt', 'dtilt', 'dashAtk', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair'];
+  const sigs = new Set();
+  for (const c of ROSTER) {
+    sigs.add(NK.map(k => c.moves[k].pose).join('|'));
+    for (const k of NK) assert(!!TEMPLATES[c.moves[k].pose], `${c.name} ${k} pose "${c.moves[k].pose}" exists in template library`);
+  }
+  assert(sigs.size >= 16, `roster spans ${sigs.size} distinct normal-animation signatures (need >=16)`);
+  const footBones = new Set(['foot', 'foot2']);
+  const armBones = new Set(['hand', 'handB', 'tip', 'mid', 'head', 'body']);
+  assert(ROSTER[6].moves.fsmash.pose === 'roundhouse' && ROSTER[6].moves.fsmash.hits.every(h => footBones.has(h.bone)), 'Jinx roundhouse fsmash hits with the foot');
+  assert(ROSTER[0].moves.fsmash.pose === 'overhead' && ROSTER[0].moves.fsmash.hits.every(h => armBones.has(h.bone)), 'Sol overhead fsmash hits with the blade');
+  assert(ROSTER[4].moves.fsmash.pose === 'slam' && ROSTER[4].moves.fsmash.hits.every(h => armBones.has(h.bone)), 'Gorrum slam fsmash hits with the hands');
+  assert(true, `animation variety: ${sigs.size} distinct signatures, hitboxes follow poses`);
 }
 const { announcer } = await server.ssrLoadModule('/src/engine/announcer.ts');
 announcer.say('go'); announcer.char(10); announcer.announce('GAME!'); // must not throw without AudioContext

@@ -36,7 +36,7 @@ const BRANNOC: CharDef = {
   ai: { range: 70, zoner: false, grabby: 0.2, recovery: 'up' },
   ratings: { power: 9, speed: 2, range: 6, weight: 9, air: 2 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 1.3, kbm: 1.1, sp: 1.35, rg: 1.35, fx: 'blunt', trailCol: '#ffd27a' }),
+    ...buildNormals({ style: 'weapon', pw: 1.3, kbm: 1.1, sp: 1.35, rg: 1.35, fx: 'blunt', anim: 'brawler', trailCol: '#ffd27a' }),
     nspec: { name: 'Bulwark Stance', startup: 10, active: 24, recovery: 14, pose: 'flex', hits: [], sfx: 'shield', ev: [{ at: 8, fn: (f, g) => { f.armorT = 90; f.buffT = 360; f.dmgMul = 1.25; g.ring(f.x, f.y - 45, '#ffd27a', 80); g.burst(f.x, f.y - 45, '#ffd27a', 18, 5); g.snd('parry'); } }] },
     sspec: {
       name: 'Rampart Rush', startup: 10, active: 20, recovery: 22, pose: 'rush', armor: 14, armorFrames: [4, 30], gravMul: 0.35,
@@ -71,7 +71,7 @@ const ZEPHYRA: CharDef = {
   ai: { range: 55, zoner: false, grabby: 0.1, recovery: 'up' },
   ratings: { power: 4, speed: 10, range: 4, weight: 3, air: 9 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 0.8, kbm: 0.85, sp: 0.72, rg: 0.85, fx: 'slash', trailCol: '#7affea' }),
+    ...buildNormals({ style: 'weapon', pw: 0.8, kbm: 0.85, sp: 0.72, rg: 0.85, fx: 'slash', anim: 'ninja', trailCol: '#7affea' }),
     nspec: {
       name: 'Gale Kunai', startup: 9, active: 2, recovery: 14, pose: 'cast', hits: [], sfx: 'proj',
       ev: [{ at: 9, fn: (f, g) => { for (const a of [-0.14, 0, 0.14]) g.spawn(f, { kind: 'kunai', dx: 28, dy: -48, vx: 13 * Math.cos(a), vy: 13 * Math.sin(a) + (air(f) ? 1.5 : 0), r: 8, life: 55, dmg: 3, bkb: 3, ks: 0.15, ang: 28, grav: 0.04, fx: 'slash', col: '#7affea', col2: '#ffffff' }); g.snd('proj'); } }],
@@ -110,7 +110,7 @@ const ORIN: CharDef = {
   ai: { range: 260, zoner: true, grabby: 0, projSpecial: 'nspec', recovery: 'teleport' },
   ratings: { power: 5, speed: 4, range: 10, weight: 2, air: 7 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 0.85, kbm: 0.9, sp: 1.1, rg: 1.1, fx: 'magic', trailCol: '#7ef0ff' }),
+    ...buildNormals({ style: 'weapon', pw: 0.85, kbm: 0.9, sp: 1.1, rg: 1.1, fx: 'magic', anim: 'mage', trailCol: '#7ef0ff' }),
     nspec: {
       name: 'Arcane Bolt', startup: 14, active: 2, recovery: 16, pose: 'cast', hits: [], chargeAt: 8, chargeBtn: 'special', maxCharge: 50, sfx: 'magic',
       ev: [{ at: 14, fn: (f, g) => { const c = f.charge / 50; g.spawn(f, { kind: 'orb', dx: 40, dy: -62, vx: 8 + c * 4, vy: 0, r: 10 + c * 10, scale: 1 + c * 1.1, life: 90, dmg: 5 + c * 9, bkb: 4 + c * 3, ks: 0.3 + c * 0.6, ang: 30, fx: 'magic', col: '#7ef0ff', col2: '#ffffff' }); g.snd('magic'); } }],
@@ -152,7 +152,7 @@ const GORRUM: CharDef = {
   ai: { range: 55, zoner: false, grabby: 0.6, recovery: 'up' },
   ratings: { power: 10, speed: 1, range: 4, weight: 10, air: 1 },
   moves: {
-    ...buildNormals({ style: 'fist', pw: 1.35, kbm: 1.15, sp: 1.4, rg: 1.3, fx: 'blunt', trailCol: '#ffb347' }),
+    ...buildNormals({ style: 'fist', pw: 1.35, kbm: 1.15, sp: 1.4, rg: 1.3, fx: 'blunt', anim: 'golem', trailCol: '#ffb347' }),
     nspec: {
       name: 'Boulder Chuck', startup: 26, active: 2, recovery: 20, pose: 'swingHigh', hits: [], sfx: 'heavySwing',
       ev: [{ at: 26, fn: (f, g) => { g.spawn(f, { kind: 'boulder', dx: 38, dy: -78, vx: 6.5, vy: -4, grav: 0.3, r: 22, scale: 1.2, life: 140, dmg: 12, bkb: 6, ks: 0.9, ang: 40, fx: 'blunt', solidDie: false, data: { bounces: 2 }, col: '#8f897f', col2: '#5d8a4a' }); g.shake(3); g.snd('heavySwing'); } }],
@@ -190,7 +190,7 @@ const THISTLE: CharDef = {
   ai: { range: 150, zoner: true, grabby: 0, projSpecial: 'nspec', recovery: 'up' },
   ratings: { power: 3, speed: 5, range: 8, weight: 1, air: 8 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 0.8, kbm: 0.85, sp: 0.9, rg: 0.95, fx: 'nature', trailCol: '#b8ff7a' }),
+    ...buildNormals({ style: 'weapon', pw: 0.8, kbm: 0.85, sp: 0.9, rg: 0.95, fx: 'nature', anim: 'wild', trailCol: '#b8ff7a' }),
     nspec: {
       name: 'Sprout Sentry', startup: 20, active: 2, recovery: 18, pose: 'sweep', hits: [],
       ev: [{ at: 20, fn: (f, g) => {
@@ -241,7 +241,7 @@ const JINX: CharDef = {
   ai: { range: 110, zoner: true, grabby: 0.1, projSpecial: 'nspec', recovery: 'up' },
   ratings: { power: 5, speed: 7, range: 6, weight: 4, air: 6 },
   moves: {
-    ...buildNormals({ style: 'kick', pw: 0.88, kbm: 0.9, sp: 0.82, rg: 1.0, fx: 'magic', trailCol: '#ff7ad1' }),
+    ...buildNormals({ style: 'kick', pw: 0.88, kbm: 0.9, sp: 0.82, rg: 1.0, fx: 'magic', anim: 'feral', trailCol: '#ff7ad1' }),
     nspec: {
       name: 'Wild Card', startup: 11, active: 2, recovery: 14, pose: 'cast', hits: [], sfx: 'proj',
       ev: [{ at: 11, fn: (f, g) => {
@@ -285,7 +285,7 @@ const SOL: CharDef = {
   ai: { range: 85, zoner: false, grabby: 0.15, projSpecial: 'nspec', recovery: 'up' },
   ratings: { power: 6, speed: 5, range: 8, weight: 5, air: 5 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 1.0, kbm: 1.0, sp: 1.0, rg: 1.15, fx: 'fire', trailCol: '#ffd25a' }),
+    ...buildNormals({ style: 'weapon', pw: 1.0, kbm: 1.0, sp: 1.0, rg: 1.15, fx: 'fire', anim: 'knight', trailCol: '#ffd25a' }),
     nspec: {
       name: 'Sunbeam', startup: 14, active: 2, recovery: 16, pose: 'swingLow', hits: [], sfx: 'fire',
       ev: [{ at: 14, fn: (f, g) => { g.spawn(f, { kind: 'sunwave', dx: 52, dy: -42, vx: 9.5, r: 24, scale: 1.3, life: 30, dmg: 7, bkb: 4.5, ks: 0.5, ang: 40, fx: 'fire', col: '#ffb02e', col2: '#fff2a0' }); g.snd('fire'); } }],
@@ -321,7 +321,7 @@ const DYNAMO: CharDef = {
   ai: { range: 90, zoner: false, grabby: 0.2, projSpecial: 'sspec', recovery: 'up' },
   ratings: { power: 7, speed: 3, range: 5, weight: 7, air: 4 },
   moves: {
-    ...buildNormals({ style: 'fist', pw: 1.1, kbm: 1.05, sp: 1.15, rg: 1.0, fx: 'elec', trailCol: '#5ef2ff' }),
+    ...buildNormals({ style: 'fist', pw: 1.1, kbm: 1.05, sp: 1.15, rg: 1.0, fx: 'elec', anim: 'mech', trailCol: '#5ef2ff' }),
     nspec: {
       name: 'Overcharge', startup: 12, active: 3, recovery: 18, pose: 'flex', chargeAt: 6, chargeBtn: 'special', maxCharge: 90, sfx: 'zap',
       hits: [H({ bone: 'body', oy: -42, r: 46, from: 12, to: 15, dmg: 3, bkb: 4, ks: 0.2, ang: 70, fx: 'elec' })],
@@ -367,7 +367,7 @@ const MORROW: CharDef = {
   ai: { range: 120, zoner: false, grabby: 0.1, projSpecial: 'nspec', recovery: 'teleport' },
   ratings: { power: 5, speed: 6, range: 9, weight: 2, air: 10 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 1.0, kbm: 0.95, sp: 1.1, rg: 1.35, fx: 'shadow', trailCol: '#5ef0d0' }),
+    ...buildNormals({ style: 'weapon', pw: 1.0, kbm: 0.95, sp: 1.1, rg: 1.35, fx: 'shadow', anim: 'hex', trailCol: '#5ef0d0' }),
     nspec: {
       name: 'Soul Seeker', startup: 16, active: 2, recovery: 20, pose: 'cast', hits: [], sfx: 'magic',
       ev: [{ at: 16, fn: (f, g) => { g.spawn(f, { kind: 'skull', dx: 34, dy: -52, vx: 7.5, r: 15, life: 140, pierce: true, dmg: 6, bkb: 4, ks: 0.5, ang: 40, fx: 'shadow', col: '#5ef0d0', col2: '#ffffff', solidDie: false,
@@ -408,7 +408,7 @@ const CINDER: CharDef = {
   ai: { range: 80, zoner: false, grabby: 0.15, projSpecial: 'nspec', recovery: 'up' },
   ratings: { power: 7, speed: 5, range: 5, weight: 6, air: 8 },
   moves: {
-    ...buildNormals({ style: 'kick', pw: 1.05, kbm: 1.0, sp: 0.95, rg: 1.05, fx: 'fire', trailCol: '#ffb347' }),
+    ...buildNormals({ style: 'kick', pw: 1.05, kbm: 1.0, sp: 0.95, rg: 1.05, fx: 'fire', anim: 'striker', trailCol: '#ffb347' }),
     nspec: {
       name: 'Ember Breath', startup: 12, active: 26, recovery: 18, pose: 'cast', hits: [], sfx: 'fire',
       tick: (f, g, mf) => { if (mf >= 12 && mf < 38) { if (mf % 3 === 0) g.spawn(f, { kind: 'flame', dx: 34, dy: -48, vx: 6.5 + rnd(0, 1.5), vy: rnd(-0.7, 0.7) + (air(f) ? 0.4 : 0), grav: -0.01, r: 12, scale: 1, life: 22, dmg: 1.6, bkb: 2.6, ks: 0.08, ang: 28, fx: 'fire', col: '#ffb02e', col2: '#ff5a1a', solidDie: true });
@@ -446,7 +446,7 @@ const FROST: CharDef = {
   ai: { range: 200, zoner: true, grabby: 0.05, projSpecial: 'nspec', recovery: 'up' },
   ratings: { power: 5, speed: 6, range: 8, weight: 3, air: 6 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 0.9, kbm: 0.9, sp: 0.85, rg: 1.0, fx: 'magic', trailCol: '#9fdcff' }),
+    ...buildNormals({ style: 'weapon', pw: 0.9, kbm: 0.9, sp: 0.85, rg: 1.0, fx: 'magic', anim: 'lancer', trailCol: '#9fdcff' }),
     nspec: {
       name: 'Ice Shard', startup: 10, active: 2, recovery: 15, pose: 'cast', hits: [], sfx: 'proj',
       ev: [{ at: 10, fn: (f, g) => { for (const a of [-0.18, 0, 0.18]) g.spawn(f, { kind: 'kunai', dx: 28, dy: -48, vx: 12 * Math.cos(a), vy: 12 * Math.sin(a) + (air(f) ? 1.2 : 0), r: 8, life: 55, dmg: 3.4, bkb: 3.2, ks: 0.2, ang: 30, grav: 0.05, fx: 'magic', col: '#9fdcff', col2: '#ffffff' }); g.snd('proj'); } }],
@@ -481,7 +481,7 @@ const VEX: CharDef = {
   ai: { range: 180, zoner: true, grabby: 0.05, projSpecial: 'nspec', recovery: 'teleport' },
   ratings: { power: 5, speed: 5, range: 9, weight: 2, air: 7 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 0.85, kbm: 0.9, sp: 1.0, rg: 1.1, fx: 'shadow', trailCol: '#b8ff7a' }),
+    ...buildNormals({ style: 'weapon', pw: 0.85, kbm: 0.9, sp: 1.0, rg: 1.1, fx: 'shadow', anim: 'witch', trailCol: '#b8ff7a' }),
     nspec: {
       name: 'Hex Bolt', startup: 15, active: 2, recovery: 18, pose: 'cast', hits: [], sfx: 'magic',
       ev: [{ at: 15, fn: (f, g) => { g.spawn(f, { kind: 'skull', dx: 32, dy: -52, vx: 6.5, r: 14, life: 130, pierce: true, dmg: 6, bkb: 4, ks: 0.5, ang: 40, fx: 'shadow', col: '#b8ff7a', col2: '#e8ffd0', solidDie: false,
@@ -526,7 +526,7 @@ const PIPER: CharDef = {
   ai: { range: 140, zoner: true, grabby: 0.05, projSpecial: 'nspec', recovery: 'up' },
   ratings: { power: 4, speed: 6, range: 7, weight: 3, air: 7 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 0.9, kbm: 0.9, sp: 0.9, rg: 1.0, fx: 'wind', trailCol: '#ffe89a' }),
+    ...buildNormals({ style: 'weapon', pw: 0.9, kbm: 0.9, sp: 0.9, rg: 1.0, fx: 'wind', anim: 'bard', trailCol: '#ffe89a' }),
     nspec: {
       name: 'Sound Wave', startup: 14, active: 2, recovery: 18, pose: 'cast', hits: [], sfx: 'magic',
       ev: [{ at: 14, fn: (f, g) => { g.spawn(f, { kind: 'orb2', dx: 40, dy: -52, vx: 3.2, r: 26, scale: 1.7, life: 85, pierce: true, rehit: 7, dmg: 1.8, bkb: 2.5, ks: 0, ang: 60, fx: 'wind', col: '#ffde59', col2: '#fff6d0' }); g.snd('magic'); } }],
@@ -561,7 +561,7 @@ const TALON: CharDef = {
   ai: { range: 75, zoner: false, grabby: 0.4, projSpecial: 'nspec', recovery: 'up' },
   ratings: { power: 7, speed: 7, range: 6, weight: 5, air: 9 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 1.0, kbm: 1.0, sp: 0.9, rg: 1.15, fx: 'slash', trailCol: '#ffd27a' }),
+    ...buildNormals({ style: 'weapon', pw: 1.0, kbm: 1.0, sp: 0.9, rg: 1.15, fx: 'slash', anim: 'raptor', trailCol: '#ffd27a' }),
     nspec: {
       name: 'Feather Fan', startup: 9, active: 2, recovery: 14, pose: 'cast', hits: [], sfx: 'proj',
       ev: [{ at: 9, fn: (f, g) => { for (const a of [-0.16, 0, 0.16]) g.spawn(f, { kind: 'kunai', dx: 28, dy: -48, vx: 13 * Math.cos(a), vy: 13 * Math.sin(a) + (air(f) ? 1.4 : 0), r: 8, life: 52, dmg: 3, bkb: 3, ks: 0.15, ang: 28, grav: 0.03, fx: 'slash', col: '#f0e0c0', col2: '#ffd27a' }); g.snd('proj'); } }],
@@ -598,7 +598,7 @@ const TALOS: CharDef = {
   ai: { range: 90, zoner: false, grabby: 0.3, recovery: 'up' },
   ratings: { power: 9, speed: 2, range: 4, weight: 10, air: 3 },
   moves: {
-    ...buildNormals({ style: 'fist', pw: 1.25, kbm: 1.2, sp: 1.25, rg: 1.2, fx: 'blunt', trailCol: '#ff9a3a' }),
+    ...buildNormals({ style: 'fist', pw: 1.25, kbm: 1.2, sp: 1.25, rg: 1.2, fx: 'blunt', anim: 'colossus', trailCol: '#ff9a3a' }),
     nspec: {
       name: 'Piston Fist', startup: 12, active: 2, recovery: 18, pose: 'punch', hits: [], sfx: 'proj',
       ev: [{ at: 12, fn: (f, g) => { g.spawn(f, { kind: 'fist', dx: 28, dy: -46, vx: 10, r: 16, scale: 1.2, life: 40, pierce: true, dmg: 9, bkb: 6, ks: 0.8, ang: 38, fx: 'blunt', col: '#ffd24a', col2: '#ff9a3a', solidDie: false, reflectable: false }); g.snd('proj'); g.shake(2); } }],
@@ -634,7 +634,7 @@ const SERAPH: CharDef = {
   ai: { range: 210, zoner: true, grabby: 0.05, projSpecial: 'nspec', recovery: 'up' },
   ratings: { power: 4, speed: 6, range: 8, weight: 2, air: 9 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 0.85, kbm: 0.85, sp: 0.85, rg: 1.1, fx: 'magic', trailCol: '#ffe9a0' }),
+    ...buildNormals({ style: 'weapon', pw: 0.85, kbm: 0.85, sp: 0.85, rg: 1.1, fx: 'magic', anim: 'seraph', trailCol: '#ffe9a0' }),
     nspec: {
       name: 'Light Spear', startup: 11, active: 2, recovery: 16, pose: 'cast', hits: [], sfx: 'proj',
       ev: [{ at: 11, fn: (f, g) => { g.spawn(f, { kind: 'kunai', dx: 30, dy: -50, vx: 13, r: 9, life: 60, dmg: 5, bkb: 4, ks: 0.4, ang: 32, fx: 'magic', col: '#fffbe0', col2: '#ffd86a', grav: 0.02 }); g.snd('proj'); } }],
@@ -669,7 +669,7 @@ const SKAR: CharDef = {
   ai: { range: 70, zoner: false, grabby: 0.2, recovery: 'up' },
   ratings: { power: 6, speed: 10, range: 5, weight: 3, air: 7 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 0.95, kbm: 0.9, sp: 0.7, rg: 1.0, fx: 'slash', trailCol: '#a0ff5a' }),
+    ...buildNormals({ style: 'weapon', pw: 0.95, kbm: 0.9, sp: 0.7, rg: 1.0, fx: 'slash', anim: 'mantis', trailCol: '#a0ff5a' }),
     nspec: {
       name: 'Blade Flurry', startup: 8, active: 16, recovery: 16, pose: 'spin',
       hits: [H({ bone: 'tip', r: 24, from: 8, to: 24, rehit: 4, dmg: 1.8, bkb: 2, ks: 0.1, ang: 50, fx: 'slash' }), H({ bone: 'mid', r: 20, from: 8, to: 24, rehit: 4, dmg: 1.8, bkb: 2, ks: 0.1, ang: 50, fx: 'slash' }), H({ bone: 'tip', r: 26, from: 24, to: 27, dmg: 5, bkb: 6, ks: 0.8, ang: 40, fx: 'slash', stop: 2 })],
@@ -705,7 +705,7 @@ const RUNA: CharDef = {
   ai: { range: 190, zoner: true, grabby: 0.1, projSpecial: 'nspec', recovery: 'teleport' },
   ratings: { power: 5, speed: 5, range: 8, weight: 4, air: 5 },
   moves: {
-    ...buildNormals({ style: 'weapon', pw: 0.9, kbm: 0.9, sp: 0.95, rg: 1.05, fx: 'magic', trailCol: '#ff8ae0' }),
+    ...buildNormals({ style: 'weapon', pw: 0.9, kbm: 0.9, sp: 0.95, rg: 1.05, fx: 'magic', anim: 'runes', trailCol: '#ff8ae0' }),
     nspec: {
       name: 'Rune Bolt', startup: 14, active: 2, recovery: 17, pose: 'cast', hits: [], sfx: 'magic',
       ev: [{ at: 14, fn: (f, g) => { g.spawn(f, { kind: 'orb', dx: 30, dy: -50, vx: 7, r: 12, life: 120, pierce: true, dmg: 6, bkb: 4, ks: 0.5, ang: 40, fx: 'magic', col: '#ff8ae0', col2: '#ffd0f0', solidDie: false,

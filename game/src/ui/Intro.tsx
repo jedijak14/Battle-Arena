@@ -1,6 +1,7 @@
 // Opening cinematic, inspired by platform-fighter reveal trailers:
-// a light streak, rapid fighter cut-ins, the full roster lining up,
-// a clash cross-flash and the logo slam. Any input skips.
+// a light streak, rapid fighter cut-ins (each showing a signature attack),
+// the full 18-fighter roster lining up, a clash cross-flash and the logo slam.
+// Any input skips. The timeline is frame-deterministic so it always plays through.
 import { useEffect, useRef } from 'react';
 import { Fighter } from '../engine/fighter';
 import { ROSTER } from '../engine/characters';
@@ -9,24 +10,27 @@ import { audio } from '../engine/audio';
 import { input } from '../engine/input';
 import { ChevronRightIcon } from './Icons';
 
-const END = 900; // ~15s at 60fps
+const END = 840; // ~14s at 60fps
 const sr = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const easeOut = (v: number) => 1 - Math.pow(1 - clamp01(v), 3);
 const easeIn = (v: number) => Math.pow(clamp01(v), 3);
 const backOut = (v: number) => { const t = clamp01(v) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t; };
 
-// cut-in montage: [roster index, move key]
-const CUTS: [number, string][] = [[0, 'fsmash'], [2, 'sspec'], [1, 'dspec'], [9, 'uspec'], [8, 'sspec']];
-const CUT_LEN = 80, CUT_START = 90;
-const LINE_START = CUT_START + CUTS.length * CUT_LEN;      // 490
-const CLASH_START = LINE_START + 130;                       // 620
+// cut-in montage: [roster index, move key] — chosen to show off the new, distinct animations
+// Sol overhead blade · Jinx roundhouse · Skar mantis special · Talon wing sweep · Gorrum slam · Zephyra ninja special
+const CUTS: [number, string][] = [[0, 'fsmash'], [6, 'fsmash'], [16, 'sspec'], [13, 'fsmash'], [4, 'fsmash'], [2, 'sspec']];
+const CUT_LEN = 70, CUT_START = 60;
+const LINE_START = CUT_START + CUTS.length * CUT_LEN;      // 480
+const CLASH_START = LINE_START + 140;                       // 620
 const LOGO_START = CLASH_START + 80;                        // 700
+const MID = (ROSTER.length - 1) / 2;                        // 8.5 for 18 fighters
+const CLASH_A = 0, CLASH_B = 16;                            // Sol vs Skar — contrasting silhouettes
 
 const SFX_AT: [number, string, number][] = [
-  [6, 'warp', 0.8], [42, 'fire', 0.7],
-  ...CUTS.flatMap((_, i): [number, string, number][] => [[CUT_START + i * CUT_LEN + 4, 'heavySwing', 0.8], [CUT_START + i * CUT_LEN + 44, 'hit2', 0.9]]),
-  [LINE_START + 8, 'charge', 0.8], [LINE_START + 60, 'magic', 0.7],
+  [6, 'warp', 0.8], [40, 'fire', 0.7],
+  ...CUTS.flatMap((_, i): [number, string, number][] => [[CUT_START + i * CUT_LEN + 4, 'heavySwing', 0.8], [CUT_START + i * CUT_LEN + 40, 'hit2', 0.9]]),
+  [LINE_START + 8, 'charge', 0.8], [LINE_START + 70, 'magic', 0.7],
   [CLASH_START + 40, 'hit3', 1], [CLASH_START + 41, 'explode', 0.8],
   [LOGO_START + 16, 'go', 1], [LOGO_START + 62, 'win', 0.9],
 ];
@@ -118,9 +122,9 @@ export function Intro({ onDone }: { onDone: () => void }) {
       c.fillStyle = g; c.fillRect(0, 0, W, H);
     };
     const nameTag = (ci: number, u: number) => {
-      const ch = ROSTER[ci], a = easeOut((u - 8) / 10) * (u > 68 ? 1 - (u - 68) / 12 : 1);
+      const ch = ROSTER[ci], a = easeOut((u - 6) / 10) * (u > 56 ? 1 - (u - 56) / 12 : 1);
       if (a <= 0) return;
-      const x = -40 + easeOut((u - 8) / 12) * 40;
+      const x = -40 + easeOut((u - 6) / 12) * 40;
       c.save(); c.globalAlpha = clamp01(a); c.translate(x + W * 0.055, H * 0.8); c.transform(1, 0, -0.18, 1, 0, 0);
       c.fillStyle = '#16121f'; c.fillRect(-14, -46, 360, 66);
       c.fillStyle = ch.color; c.fillRect(-14, -46, 8, 66);
@@ -159,7 +163,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
       if (ta > 0) {
         c.save(); c.globalAlpha = ta; c.font = '700 italic 20px "Barlow Condensed", sans-serif';
         c.textAlign = 'center'; c.fillStyle = '#ffd88a';
-        c.fillText('T E N   F I G H T E R S   ·   O N E   A R E N A', cx, cy + size * 0.85);
+        c.fillText('E I G H T E E N   F I G H T E R S   ·   O N E   A R E N A', cx, cy + size * 0.85);
         c.restore();
       }
     };
@@ -185,57 +189,52 @@ export function Intro({ onDone }: { onDone: () => void }) {
         c.globalAlpha = 1; c.fillStyle = '#fff'; c.beginPath(); c.arc(px, py, 7, 0, 7); c.fill();
         c.restore();
       } else if (t < LINE_START) {
-        // fighter cut-ins
+        // fighter cut-ins — each shows a signature attack from the new animation library
         const i = Math.floor((t - CUT_START) / CUT_LEN), u = (t - CUT_START) % CUT_LEN;
         const [ci, key] = CUTS[i], ch = ROSTER[ci];
         const dir = i % 2 === 0 ? 1 : -1;
-        c.save(); c.translate(shakeX(u > 44 && u < 54 ? 7 : 0), 0);
-        // tinted diagonal background
-        const g = c.createLinearGradient(0, 0, W, H);
-        g.addColorStop(0, '#0a0718'); g.addColorStop(1, '#0a0718');
-        c.fillStyle = g; c.fillRect(-20, 0, W + 40, H);
+        c.save(); c.translate(shakeX(u > 40 && u < 50 ? 7 : 0), 0);
+        c.fillStyle = '#0a0718'; c.fillRect(-20, 0, W + 40, H);
         c.save(); c.transform(1, 0, -0.35, 1, 0, 0);
         c.fillStyle = ch.color + '30'; c.fillRect(W * 0.35, 0, W * 0.75, H);
         c.fillStyle = ch.color + '1c'; c.fillRect(W * 0.2, 0, W * 0.12, H);
         c.restore();
         speedLines(u, '#ffffff');
         const s = H * 0.0052;
-        const enter = easeOut(u / 16);
+        const enter = easeOut(u / 14);
         const fx = W / 2 + dir * (1 - enter) * W * 0.7, fy = H * 0.82;
-        // time-scale the attack so the strike lands exactly on the slash (u=44)
+        // time-scale the attack so the strike lands exactly on the slash (u=40)
         const mv = ch.moves[key];
         const strikeT = ((mv?.startup ?? 14) + 2) / 0.7;
-        const pt = u <= 44 ? (u / 44) * strikeT : strikeT;
-        // afterimages while entering
-        if (u < 22) for (let k = 1; k <= 3; k++) drawFighter(ci, fx - dir * k * 55, fy, s, dir, 'attack', key, pt, ch.color, 0.16 * (4 - k));
+        const pt = u <= 40 ? (u / 40) * strikeT : strikeT;
+        if (u < 20) for (let k = 1; k <= 3; k++) drawFighter(ci, fx - dir * k * 55, fy, s, dir, 'attack', key, pt, ch.color, 0.16 * (4 - k));
         drawFighter(ci, fx, fy, s, dir, 'attack', key, pt, null);
-        slashFlash((u - 44) / 16);
+        slashFlash((u - 40) / 16);
         nameTag(ci, u);
-        // wipe out
-        if (u > 72) { const wu = (u - 72) / 8; c.save(); c.transform(1, 0, -0.35, 1, 0, 0); c.fillStyle = '#05030e'; c.fillRect(-W * 0.4 + W * 1.8 * (1 - easeIn(wu)) - W, 0, W * 2, H); c.restore(); }
+        if (u > 60) { const wu = (u - 60) / 10; c.save(); c.transform(1, 0, -0.35, 1, 0, 0); c.fillStyle = '#05030e'; c.fillRect(-W * 0.4 + W * 1.8 * (1 - easeIn(wu)) - W, 0, W * 2, H); c.restore(); }
         c.restore();
       } else if (t < CLASH_START) {
-        // full roster lineup, camera pan, colour sweep
-        const u = t - LINE_START, pan = easeOut(u / 130) * 2 - 1; // -1..1
+        // full 18-fighter lineup, camera pan, colour sweep
+        const u = t - LINE_START, pan = easeOut(u / 140) * 2 - 1; // -1..1
         const sky = c.createLinearGradient(0, 0, 0, H);
         sky.addColorStop(0, '#131033'); sky.addColorStop(0.7, '#2a1a4a'); sky.addColorStop(1, '#0a0718');
         c.fillStyle = sky; c.fillRect(0, 0, W, H);
         rays(W / 2, H * 0.9, t * 0.002, '#ffc93a', 0.05);
-        const gy = H * 0.84, spacing = W * 0.16, camX = pan * spacing * 4.2;
+        const gy = H * 0.84, spacing = W * 0.13, camX = pan * spacing * MID;
         c.fillStyle = '#0c0920'; c.fillRect(0, gy, W, H - gy);
         c.fillStyle = '#ffc93a'; c.globalAlpha = 0.5; c.fillRect(0, gy, W, 3); c.globalAlpha = 1;
-        const s = H * 0.0035;
+        const s = H * 0.0032;
         for (let i = 0; i < ROSTER.length; i++) {
-          const x = W / 2 + (i - 4.5) * spacing - camX;
+          const x = W / 2 + (i - MID) * spacing - camX;
           if (x < -120 || x > W + 120) continue;
           const lit = x < W / 2 + (pan + 1) * W * 0.5 - W * 0.5 + 40;
           drawFighter(i, x, gy, s, i % 2 === 0 ? 1 : -1, 'idle', 'jab1', t + i * 37, lit ? null : '#1e1836');
           if (lit) { c.save(); c.globalAlpha = 0.35; c.fillStyle = ROSTER[i].color; c.beginPath(); c.ellipse(x, gy + 4, 34, 6, 0, 0, 7); c.fill(); c.restore(); }
         }
         c.save(); c.font = '700 italic 18px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffd88a'; c.globalAlpha = clamp01((u - 30) / 20);
-        c.fillText('T H E   W H O L E   R O S T E R', W / 2, H * 0.16); c.restore();
+        c.fillText('E I G H T E E N   F I G H T E R S', W / 2, H * 0.16); c.restore();
       } else if (t < LOGO_START) {
-        // the clash
+        // the clash — Sol's overhead blade meets Skar's spinning mantis slash
         const u = t - CLASH_START;
         c.fillStyle = '#0a0718'; c.fillRect(0, 0, W, H);
         speedLines(u, '#ffc93a', 16);
@@ -244,16 +243,15 @@ export function Intro({ onDone }: { onDone: () => void }) {
         const lx = -100 + rush * (W / 2 - 60 - (-100)), rx = W + 100 - rush * (W + 100 - (W / 2 + 60));
         c.save(); c.translate(shakeX(u > 40 && u < 56 ? 10 : 0), shakeX(u > 40 && u < 56 ? 6 : 0));
         if (u < 40) {
-          drawFighter(0, lx - 50, gy, s, 1, 'run', 'jab1', t, ROSTER[0].color, 0.25);
-          drawFighter(0, lx, gy, s, 1, 'run', 'jab1', t, null);
-          drawFighter(1, rx + 50, gy, s, -1, 'run', 'jab1', t + 9, ROSTER[1].color, 0.25);
-          drawFighter(1, rx, gy, s, -1, 'run', 'jab1', t + 9, null);
+          drawFighter(CLASH_A, lx - 50, gy, s, 1, 'run', 'jab1', t, ROSTER[CLASH_A].color, 0.25);
+          drawFighter(CLASH_A, lx, gy, s, 1, 'run', 'jab1', t, null);
+          drawFighter(CLASH_B, rx + 50, gy, s, -1, 'run', 'jab1', t + 9, ROSTER[CLASH_B].color, 0.25);
+          drawFighter(CLASH_B, rx, gy, s, -1, 'run', 'jab1', t + 9, null);
         } else {
-          const st0 = ((ROSTER[0].moves.fsmash?.startup ?? 14) + 2) / 0.7;
-          const st1 = ((ROSTER[1].moves.fsmash?.startup ?? 14) + 2) / 0.7;
-          drawFighter(0, W / 2 - 60, gy, s, 1, 'attack', 'fsmash', st0, null);
-          drawFighter(1, W / 2 + 60, gy, s, -1, 'attack', 'fsmash', st1, null);
-          // impact sparks
+          const st0 = ((ROSTER[CLASH_A].moves.fsmash?.startup ?? 14) + 2) / 0.7;
+          const st1 = ((ROSTER[CLASH_B].moves.fsmash?.startup ?? 14) + 2) / 0.7;
+          drawFighter(CLASH_A, W / 2 - 60, gy, s, 1, 'attack', 'fsmash', st0, null);
+          drawFighter(CLASH_B, W / 2 + 60, gy, s, -1, 'attack', 'fsmash', st1, null);
           c.save(); c.globalCompositeOperation = 'lighter';
           for (let i = 0; i < 20; i++) {
             const a = sr(i + 50) * 6.28, d = (u - 40) * (3 + sr(i + 60) * 7);
@@ -284,7 +282,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      acc += Math.min(100, now - last); last = now;
+      acc += Math.min(100, Math.max(0, now - last)); last = now;
       let stepped = false;
       while (acc >= 1000 / 60) {
         acc -= 1000 / 60; t++; stepped = true;
