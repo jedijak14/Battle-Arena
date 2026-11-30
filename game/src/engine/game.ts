@@ -225,7 +225,7 @@ export class Game {
     if (att) { att.dmgDealt += raw; att.surge = Math.min(100, att.surge + raw * 0.9); if (s.heal) att.percent = Math.max(0, att.percent - raw * s.heal); }
     if (s.heal && att && att.alive) this.burst(att.x, att.y - 40, '#8aff9a', 2, 2, 3, 18, true);
     v.comboHits++; v.comboDmg += raw; v.comboT = 80;
-    if (this.cfg.mode === 'training' && !v.cpu === false) { this.training.lastDmg = raw; this.training.lastMove = att?.lastMoveName ?? 'Hazard'; }
+    if (this.cfg.mode === 'training' && v.cpu) { this.training.lastDmg = raw; this.training.lastMove = att?.lastMoveName ?? 'Hazard'; }
     const cols = FX_COL[s.fx] ?? FX_COL.slash;
     if (armor >= raw) {
       v.hitstop = 6; if (att) att.hitstop = 6; this.spark(s.x, s.y, cols[0], undefined, 6); this.snd('hit2', 0.7); this.shake(2); v.sx = 1.1; v.sy = 0.9; return true;
@@ -397,9 +397,10 @@ export class Game {
     const angle = Math.atan2(f.y - ey + 0.001, f.x - ex + 0.001);
     this.burst(ex, ey, f.color, 50, 14, 8, 40);
     for (let i = 0; i < 6; i++) this.star(ex + rnd(-30, 30), ey + rnd(-30, 30), '#fff', rnd(40, 90));
+    // directional comet streak along the exit trajectory so the KO reads which way they flew
+    for (let i = 0; i < 4; i++) this.star(ex + Math.cos(angle) * (24 + i * 20), ey + Math.sin(angle) * (24 + i * 20), '#fff', rnd(50, 90) - i * 10);
     this.add({ k: 'ring', x: ex, y: ey, life: 30, max: 30, size: 220, col: f.color });
     this.add({ k: 'ring', x: ex, y: ey, life: 22, max: 22, size: 140, col: '#fff' });
-    void angle;
     this.snd('ko'); this.shake(14); this.flash('#ffffff', 0.35); this.zoomPunch = 0.08;
     const lastStock = this.cfg.mode === 'stock' && f.stocks <= 0;
     if (lastStock || this.fighters.filter((o) => o.alive).length <= 1) this.slowT = 50; else this.slowT = 16;
@@ -467,7 +468,11 @@ export class Game {
   // training helpers
   resetTraining() {
     const sp = this.stage.spawns;
-    this.fighters.forEach((f, i) => { f.reset(sp[i % sp.length].x * (i % 2 ? 1 : -1), 0, i % 2 ? -1 : 1); f.state = 'idle'; f.grounded = true; f.ground = { solid: this.stage.solids[0] }; f.comboHits = 0; f.gauge = 0; f.surge = 100; });
+    this.fighters.forEach((f, i) => {
+      const s = sp[i % sp.length], side = i % 2 === 0 ? -1 : 1;
+      f.reset(Math.abs(s.x) * side, s.y, (-side) as 1 | -1);
+      f.state = 'idle'; f.grounded = true; f.ground = { solid: this.stage.solids[0] }; f.comboHits = 0; f.gauge = 0; f.surge = 100;
+    });
     this.projs = []; this.items = []; this.training.lastDmg = 0;
   }
   setPercent(p: number) { for (const f of this.fighters) f.percent = p; }

@@ -1,6 +1,6 @@
 # Battle-Arena — Skyforge Arena
 
-A canvas platform fighter (Smash-style) with **eighteen original fighters**,
+A canvas platform fighter (Smash-style) with **twenty-four original fighters**,
 thirteen hazard stages, the **Valley of Light** solo adventure, **Skyforge Surge
 supers**, **sudden-death tie-breakers**, **alternate costumes**, **battlefield
 items**, stock / time / training modes, **online 1-on-1 play**, a voiced
@@ -76,13 +76,19 @@ host's pause freezes both sides. Rematch instantly from the results screen.
   for 6s, and **Star** grants 5s of invincibility with a gold aura. The CPU
   seeks useful items too. Items are host-simulated and snapshot-synced, and are
   disabled in Training and Sudden Death.
-- **Eighteen fighters** — Sol, Brannoc, Zephyra, Orin, Gorrum, Thistle, Jinx,
-  Dynamo, Morrow, Cinder, Frost (ice zoner), Vex (hex witch), Piper (bard) and
-  Talon (sky hunter), plus **Talos** (bronze automaton tank with super armour
-  and seismic slams), **Seraph** (triple-jumping light zoner with a self-heal
-  sanctuary), **Skar** (the fastest rushdown, with a teleport slash and ambush
-  counter) and **Runa** (rune-trap zoner with homing bolts and a blink). Each
-  has a unique rig, normals kit and four bespoke specials.
+- **Twenty-four fighters** — Sol, Brannoc, Zephyra, Orin, Gorrum, Thistle, Jinx,
+  Dynamo, Morrow, Cinder, Frost (ice zoner), Vex (hex witch), Piper (bard),
+  Talon (sky hunter), Talos (bronze automaton tank), Seraph (triple-jumping light
+  zoner), Skar (fastest rushdown, teleport slash + ambush counter) and Runa
+  (rune-trap zoner), plus six new arrivals: **Nerida** (trident spacing duelist
+  with a pulling undertow and geyser recovery), **Kairo** (iron-monk palm brawler
+  with an armored step and still-water counter), **Boone** (dwarven bombardier
+  lobbing arcing cannonballs, buckshot and powder kegs), **Vargr** (dread-wolf
+  claw bruiser with a pounce and a blood-frenzy buff), **Pix** (featherweight
+  glimmer sprite with a triple jump, homing sparkles and a twinkle teleport) and
+  **Shiro** (pale-blade iai samurai with a quick-draw dash and empty-mind
+  counter). Each has a unique rig, animation personality, normals kit and four
+  bespoke specials.
 - **Cel-shaded character art** — every fighter is rendered with a clipped
   top-light / core-shadow gradient and a catch-light glint in the eyes, giving
   the roster a consistent, polished toon-shaded look (auto-disabled on the

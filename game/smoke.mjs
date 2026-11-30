@@ -161,10 +161,11 @@ assert(/Press Start|Tap to Start|Versus/i.test(text()), 'back to title from onli
 // 7b. Valley of Light adventure: engine rules + map UI + battle + retry loop
 console.log('▶ valley of light adventure');
 const adv = await server.ssrLoadModule('/src/engine/adventure.ts');
+const { ROSTER: ADV_ROSTER } = await server.ssrLoadModule('/src/engine/characters.ts');
 adv.resetAdventure();
 assert(adv.NODES.length === 13, 'adventure has 13 beacon nodes');
 assert(new Set(adv.NODES.map((n) => n.stage)).size === 13, 'every stage appears exactly once on the trail');
-assert(adv.NODES.every((n) => n.foe >= 0 && n.foe < 18 && n.level >= 1 && n.level <= 4), 'foes + difficulty curve valid');
+assert(adv.NODES.every((n) => n.foe >= 0 && n.foe < ADV_ROSTER.length && n.level >= 1 && n.level <= 4), 'foes + difficulty curve valid');
 assert(adv.NODES[12].boss === true, 'final node is the Umbral Heart boss');
 assert(adv.isUnlocked(0) && !adv.isUnlocked(1), 'only the first beacon starts unlocked');
 adv.recordResult(5, true);
@@ -249,7 +250,7 @@ for (let si = 0; si < STAGE_DEFS.length; si++) {
 // 9. roster integrity + new fighter simulation + announcer fallback
 console.log('▶ roster + new fighters + announcer');
 const { ROSTER } = await server.ssrLoadModule('/src/engine/characters.ts');
-assert(ROSTER.length === 18, 'roster has 18 fighters');
+assert(ROSTER.length === 24, 'roster has 24 fighters');
 for (const c of ROSTER) {
   assert(!!c.moves.nspec && !!c.moves.sspec && !!c.moves.uspec && !!c.moves.dspec && !!c.moves.jab1 && !!c.moves.fsmash && !!c.rig, `${c.name} has full moveset + rig`);
 }
@@ -272,6 +273,55 @@ for (const c of ROSTER) {
   assert(ROSTER[4].moves.fsmash.pose === 'slam' && ROSTER[4].moves.fsmash.hits.every(h => armBones.has(h.bone)), 'Gorrum slam fsmash hits with the hands');
   assert(true, `animation variety: ${sigs.size} distinct signatures, hitboxes follow poses`);
 }
+// 9b. new arrivals: simulate + render each, firing all four specials + surge so every
+// ev/tick code path and every rig painter (back/torso/head/front/weapon/handFx) runs.
+console.log('▶ new fighters sim + render');
+for (const ci of [18, 19, 20, 21, 22, 23]) {
+  const cfg = { ...mkCfg(0), mode: 'time', minutes: 3, slots: [
+    { kind: 'human', device: 'kb1', char: ci, level: 2, name: 'P1' },
+    { kind: 'human', device: 'kb2', char: 0, level: 2, name: 'P2' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P4' }] };
+  let g;
+  const ctl = () => {
+    const t = g.time, c = { ...emptyControls() }, phase = Math.floor(t / 60) % 6;
+    c.attack = t % 20 < 3;
+    if (phase === 0) c.special = t % 60 < 3;                       // neutral special
+    else if (phase === 1) { c.special = t % 60 < 3; c.x = 1; }     // side special
+    else if (phase === 2) { c.special = t % 60 < 3; c.y = -1; }    // up special
+    else if (phase === 3) { c.special = t % 60 < 3; c.y = 1; }     // down special
+    else if (phase === 4) { c.special = t % 60 < 3; c.shield = true; } // surge
+    else { c.x = Math.sin(t * 0.05); c.jump = t % 45 < 2; }
+    return c;
+  };
+  g = new Game(cfg, [ctl, () => emptyControls()]);
+  g.countdown = 0; g.fighters[0].surge = 100;
+  for (let fr = 0; fr < 420; fr++) { g.step(); if (fr % 3 === 0) renderGame(nctx, g, 800, 600, 1, 0); }
+  renderGame(nctx, g, 800, 600, 1, 0);
+  assert(g.fighters[0].char.id === ROSTER[ci].id, `${ROSTER[ci].name} sim + render + all specials OK`);
+}
+
+// 9c. training reset places fighters on the correct side at the stage's spawn height
+// (regression: it used to hardcode y=0 and swap P1/P2 sides on elevated-spawn stages).
+console.log('▶ training reset placement');
+{
+  const mkTrain = (stage) => ({ mode: 'training', stocks: 3, minutes: 3, stage, hazards: false, slots: [
+    { kind: 'human', device: 'kb1', char: 0, level: 2, name: 'P1' },
+    { kind: 'cpu', device: '', char: 1, level: 2, name: 'CPU' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P4' }] });
+  for (let si = 0; si < STAGE_DEFS.length; si++) {
+    const g = new Game(mkTrain(si), [() => emptyControls(), () => emptyControls()]);
+    g.resetTraining();
+    const sp = g.stage.spawns;
+    const ok = g.fighters.every((f, i) => {
+      const s = sp[i % sp.length], side = i % 2 === 0 ? -1 : 1;
+      return Math.abs(f.x - Math.abs(s.x) * side) < 0.01 && f.y === s.y && f.grounded;
+    });
+    assert(ok, `stage ${si + 1} training reset → correct sides + spawn height`);
+  }
+}
+
 const { announcer } = await server.ssrLoadModule('/src/engine/announcer.ts');
 announcer.say('go'); announcer.char(10); announcer.announce('GAME!'); // must not throw without AudioContext
 assert(true, 'announcer degrades silently without audio');

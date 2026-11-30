@@ -1,4 +1,4 @@
-// The roster: ten original fighters. Each has unique stats, rig, normals-kit and four bespoke specials.
+// The roster: twenty-four original fighters. Each has unique stats, rig, normals-kit and four bespoke specials.
 import type { CharDef, Move } from './types';
 import { buildNormals, defaultThrows, H } from './moves';
 import { RIGS } from './rigdefs';
@@ -733,6 +733,230 @@ const RUNA: CharDef = {
   },
 };
 
+// ============================================================ NERIDA (tidecaller, trident duelist)
+const NERIDA: CharDef = {
+  id: 'nerida', name: 'Nerida', title: 'The Tidecaller', role: 'Spacing Duelist', color: '#2bc4d4',
+  blurb: 'A warden of the drowned court who fights with a coral trident. Keeps foes at the tip of the tide, drags them in with the undertow, and rides a geyser back to the stage.',
+  stats: { weight: 92, walk: 2.8, run: 5.6, airSpeed: 3.6, airAccel: 0.26, traction: 0.42, gravity: 0.52, fall: 8.8, fastFall: 13, jump: 12, djump: 11, jumps: 2, w: 28, h: 96 },
+  rig: RIGS.nerida, fx: 'slash', maxCharge: 60, throws: defaultThrows(0.95),
+  specials: { n: ['Tide Lance', 'A piercing lance of pressurized seawater.'], s: ['Undertow', 'A dragging wave that pulls foes toward you.'], u: ['Geyser Rise', 'Ride a erupting geyser back to the stage.'], d: ['Riptide', 'A counter that bursts the tide outward.'] },
+  signature: 'Long trident pokes + pulling undertow + geyser recovery',
+  ai: { range: 150, zoner: true, grabby: 0.15, projSpecial: 'nspec', recovery: 'up' },
+  ratings: { power: 6, speed: 6, range: 9, weight: 4, air: 5 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 0.95, kbm: 0.95, sp: 0.9, rg: 1.25, fx: 'slash', anim: 'duelist', trailCol: '#7af0ff' }),
+    nspec: {
+      name: 'Tide Lance', startup: 13, active: 2, recovery: 16, pose: 'cast', hits: [], sfx: 'proj',
+      ev: [{ at: 13, fn: (f, g) => { g.spawn(f, { kind: 'orb', dx: 30, dy: -48, vx: 8.5, r: 12, life: 90, pierce: true, dmg: 7, bkb: 5, ks: 0.55, ang: 38, fx: 'slash', col: '#7af0ff', col2: '#bff4ff', solidDie: false, tick: (p, gg) => { if (p.age % 3 === 0) gg.burst(p.x, p.y, '#7af0ff', 1, 1.5, 3, 14); } }); g.snd('proj'); } }],
+    },
+    sspec: {
+      name: 'Undertow', startup: 15, active: 2, recovery: 20, pose: 'sweep', hits: [], sfx: 'magic',
+      ev: [{ at: 15, fn: (f, g) => { g.spawn(f, { kind: 'wave', dx: 22, dy: -30, vx: 4.5, r: 28, life: 46, dmg: 5, bkb: 2, ks: 0.2, ang: 60, pull: 7, pierce: true, rehit: 8, fx: 'slash', col: '#7af0ff', col2: '#bff4ff', solidDie: false, reflectable: false, tick: (p, gg) => { if (p.age % 4 === 0) gg.pullFx(p.x, p.y, 30, '#7af0ff'); } }); g.ring(f.x + f.facing * 24, f.y - 30, '#7af0ff', 40); g.snd('magic'); } }],
+    },
+    uspec: {
+      name: 'Geyser Rise', startup: 8, active: 26, recovery: 18, pose: 'rise', helpless: true, gravMul: 0.3,
+      hits: [H({ bone: 'tip', r: 26, from: 8, to: 30, rehit: 6, dmg: 2, bkb: 3, ks: 0.1, ang: 84, fx: 'slash' }), H({ bone: 'tip', r: 30, from: 30, to: 34, dmg: 7, bkb: 7, ks: 0.9, ang: 84, fx: 'slash', stop: 2 })],
+      ev: [{ at: 7, fn: (f, g) => { f.vy = -13.5; f.grounded = false; g.burst(f.x, f.y, '#7af0ff', 20, 6, 4, 24, true); g.ring(f.x, f.y - 10, '#bff4ff', 50); g.snd('djump'); } }],
+      tick: (f, g, mf) => { if (mf > 7 && mf < 30) { f.vy = Math.min(f.vy, -10.5 + (mf - 7) * 0.2); if (mf % 3 === 0) g.burst(f.x + rnd(-8, 8), f.y + 6, '#7af0ff', 2, 2, 3, 16, true); } },
+    },
+    dspec: {
+      name: 'Riptide', startup: 6, active: 6, recovery: 22, pose: 'guard', pose2: 'sweep',
+      counter: { from: 4, to: 24, strike: 26, whiff: 40, onTrigger: (f, g) => { g.shake(5); g.ring(f.x, f.y - 40, '#7af0ff', 90); g.burst(f.x, f.y - 40, '#bff4ff', 24, 7, 5, 28); g.snd('explode', 0.6); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; g.spawn(f, { kind: 'orb', dx: 0, dy: -40, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, r: 9, life: 26, dmg: 3, bkb: 4, ks: 0.4, ang: 40, pierce: true, reflectable: false, solidDie: false, col: '#7af0ff', col2: '#bff4ff' }); } } },
+      hits: [H({ bone: 'tip', r: 32, from: 26, to: 32, dmg: 11, bkb: 7.5, ks: 0.95, ang: 44, fx: 'slash', stop: 3 })],
+    },
+  },
+};
+
+// ============================================================ KAIRO (iron monk, palm brawler)
+const KAIRO: CharDef = {
+  id: 'kairo', name: 'Kairo', title: 'The Iron Monk', role: 'Combo Brawler', color: '#e0801f',
+  blurb: 'A wandering monk who tempered his body like steel. Flows between palm strikes, elbows and knees, steps through attacks with iron armor, and answers aggression with still-water counters.',
+  stats: { weight: 100, walk: 3.0, run: 6.2, airSpeed: 3.8, airAccel: 0.3, traction: 0.45, gravity: 0.55, fall: 9.5, fastFall: 14, jump: 12.5, djump: 11.5, jumps: 2, w: 30, h: 92 },
+  rig: RIGS.kairo, fx: 'blunt', maxCharge: 60, throws: defaultThrows(1.0),
+  specials: { n: ['Palm Burst', 'A short burst of focused palm energy.'], s: ['Flowing Step', 'An armored stepping palm that shrugs off hits.'], u: ['Ascending Knee', 'A rising knee that carries you upward.'], d: ['Still Water', 'A counter — yield, then strike like a flood.'] },
+  signature: 'Palm combos + armored step + still-water counter',
+  ai: { range: 60, zoner: false, grabby: 0.35, recovery: 'up' },
+  ratings: { power: 7, speed: 7, range: 3, weight: 5, air: 6 },
+  moves: {
+    ...buildNormals({ style: 'fist', pw: 1.1, kbm: 1.0, sp: 0.85, rg: 1.0, fx: 'blunt', anim: 'monk', trailCol: '#ffb347' }),
+    nspec: {
+      name: 'Palm Burst', startup: 12, active: 2, recovery: 15, pose: 'cast', hits: [], sfx: 'proj',
+      ev: [{ at: 12, fn: (f, g) => { g.spawn(f, { kind: 'orb', dx: 26, dy: -46, vx: 6.5, r: 13, life: 34, dmg: 6, bkb: 5, ks: 0.5, ang: 40, fx: 'blunt', col: '#ffb347', col2: '#ffd24a', solidDie: true }); g.burst(f.x + f.facing * 26, f.y - 46, '#ffb347', 8, 4); g.snd('proj'); } }],
+    },
+    sspec: {
+      name: 'Flowing Step', startup: 8, active: 12, recovery: 18, pose: 'rush', armor: 12, armorFrames: [4, 18], gravMul: 0.6,
+      hits: [H({ bone: 'hand', r: 24, from: 10, to: 18, dmg: 9, bkb: 6, ks: 0.8, ang: 42, fx: 'blunt', stop: 3 })],
+      ev: [{ at: 8, fn: (f, g) => { f.vx = 7 * f.facing; g.afterimage(f, '#ffb347'); g.snd('swing'); } }],
+      tick: (f, _g, mf) => { if (mf >= 8 && mf < 18) f.vx = 6.5 * f.facing; },
+    },
+    uspec: {
+      name: 'Ascending Knee', startup: 6, active: 22, recovery: 18, pose: 'rise', helpless: true, gravMul: 0.3,
+      hits: [H({ bone: 'foot', r: 24, from: 6, to: 26, rehit: 5, dmg: 2.2, bkb: 3, ks: 0.1, ang: 86, fx: 'blunt' }), H({ bone: 'foot', r: 28, from: 26, to: 30, dmg: 7, bkb: 7, ks: 0.9, ang: 86, fx: 'blunt', stop: 2 })],
+      ev: [{ at: 5, fn: (f, g) => { f.vy = -13; f.grounded = false; g.ring(f.x, f.y - 20, '#ffb347', 46); g.snd('djump'); } }],
+      tick: (f, _g, mf) => { if (mf > 5 && mf < 26) f.vy = Math.min(f.vy, -10 + (mf - 5) * 0.2); },
+    },
+    dspec: {
+      name: 'Still Water', startup: 5, active: 6, recovery: 20, pose: 'guard', pose2: 'doublePalm',
+      counter: { from: 3, to: 22, strike: 24, whiff: 38, onTrigger: (f, g) => { g.shake(6); g.ring(f.x, f.y - 40, '#ffd24a', 80); g.burst(f.x + f.facing * 20, f.y - 44, '#ffb347', 22, 7, 5, 26); g.snd('explode', 0.7); } },
+      hits: [H({ bone: 'hand', r: 30, from: 24, to: 30, dmg: 13, bkb: 8, ks: 1.0, ang: 45, fx: 'blunt', stop: 4 })],
+    },
+  },
+};
+
+// ============================================================ BOONE (bombardier, heavy gunner)
+const BOONE: CharDef = {
+  id: 'boone', name: 'Boone', title: 'The Bombardier', role: 'Heavy Zoner', color: '#d09040',
+  blurb: 'A grizzled dwarven cannoneer with a brass field gun. Lobs arcing cannonballs, sprays buckshot, and seeds the stage with powder kegs. Slow on his feet, devastating at range.',
+  stats: { weight: 118, walk: 2.0, run: 4.0, airSpeed: 2.8, airAccel: 0.18, traction: 0.4, gravity: 0.6, fall: 10, fastFall: 15, jump: 10.5, djump: 9.5, jumps: 2, w: 36, h: 88 },
+  rig: RIGS.boone, fx: 'fire', maxCharge: 60, throws: defaultThrows(1.1),
+  specials: { n: ['Cannonball', 'A heavy arcing shot that explodes on impact.'], s: ['Buckshot', 'A close-range fan of hot pellets.'], u: ['Blast Jump', 'Recoil-launch yourself skyward.'], d: ['Powder Keg', 'Plant a keg that detonates on approach.'] },
+  signature: 'Arcing cannonballs + buckshot fan + powder kegs',
+  ai: { range: 220, zoner: true, grabby: 0.1, projSpecial: 'nspec', recovery: 'up' },
+  ratings: { power: 8, speed: 3, range: 8, weight: 7, air: 3 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 1.2, kbm: 1.1, sp: 1.25, rg: 1.1, fx: 'fire', anim: 'gunner', trailCol: '#ff9a3a' }),
+    nspec: {
+      name: 'Cannonball', startup: 18, active: 2, recovery: 24, pose: 'cast', hits: [], sfx: 'heavySwing',
+      ev: [{ at: 18, fn: (f, g) => { g.spawn(f, { kind: 'orb', dx: 26, dy: -50, vx: 7, vy: -3.5, grav: 0.16, r: 13, life: 150, dmg: 12, bkb: 7, ks: 0.85, ang: 42, fx: 'fire', col: '#3a2a14', col2: '#ff9a3a', solidDie: true, onDie: (p, gg) => { gg.burst(p.x, p.y, '#ff9a3a', 20, 6, 5, 24); gg.ring(p.x, p.y, '#ffd24a', 50); gg.shake(4); gg.snd('explode', 0.5); } }); g.burst(f.x + f.facing * 28, f.y - 50, '#ff9a3a', 10, 5); g.shake(2); g.snd('explode', 0.4); } }],
+    },
+    sspec: {
+      name: 'Buckshot', startup: 15, active: 2, recovery: 20, pose: 'thrust', hits: [], sfx: 'proj',
+      ev: [{ at: 15, fn: (f, g) => { for (let i = -2; i <= 2; i++) g.spawn(f, { kind: 'orb', dx: 24, dy: -48, vx: 8, vy: i * 1.5, r: 6, life: 26, dmg: 3, bkb: 3, ks: 0.3, ang: 36, fx: 'fire', col: '#ffd24a', col2: '#ff9a3a', solidDie: true }); g.burst(f.x + f.facing * 26, f.y - 48, '#ffd24a', 12, 5); g.shake(3); g.snd('proj'); } }],
+    },
+    uspec: {
+      name: 'Blast Jump', startup: 10, active: 20, recovery: 20, pose: 'rise', helpless: true, gravMul: 0.35,
+      hits: [H({ bone: 'body', oy: 10, r: 34, from: 10, to: 20, dmg: 8, bkb: 6, ks: 0.7, ang: 80, fx: 'fire' })],
+      ev: [{ at: 9, fn: (f, g) => { f.vy = -14; f.grounded = false; g.burst(f.x, f.y + 6, '#ff9a3a', 24, 7, 5, 26); g.ring(f.x, f.y + 4, '#ffd24a', 56); g.shake(5); g.snd('explode', 0.7); } }],
+      tick: (f, _g, mf) => { if (mf > 9 && mf < 24) f.vy = Math.min(f.vy, -11 + (mf - 9) * 0.25); },
+    },
+    dspec: {
+      name: 'Powder Keg', startup: 16, active: 2, recovery: 22, pose: 'sweep', hits: [],
+      ev: [{ at: 16, fn: (f, g) => {
+        const mine = g.projs.filter((p) => p.kind === 'keg' && p.owner === f.idx);
+        if (mine.length >= 2) mine[0].dead = true;
+        g.spawn(f, { kind: 'keg', dx: 44, dy: -6, vx: 0, r: 18, life: 700, armed: false, dmg: 13, bkb: 7, ks: 0.95, ang: 78, fx: 'fire', col: '#5a4020', col2: '#ff9a3a', solidDie: false, reflectable: false, hp: 0, data: { passive: 1 },
+          tick: (p, gg) => { if (p.armed || p.age < 24) return; const t = nearestFoe(p, p.owner, gg); if (t && Math.abs(t.x - p.x) < 50 && Math.abs(t.y - p.y) < 66) { p.armed = true; p.r = 56; p.life = Math.min(p.life, 5); p.data.passive = 0; p.hitMap = {}; gg.burst(p.x, p.y, '#ff9a3a', 30, 8, 6, 28); gg.ring(p.x, p.y, '#ffd24a', 84); gg.shake(6); gg.snd('explode', 0.8); } },
+        }); g.snd('charge');
+      } }],
+    },
+  },
+};
+
+// ============================================================ VARGR (dread wolf, claw bruiser)
+const VARGR: CharDef = {
+  id: 'vargr', name: 'Vargr', title: 'The Dread Wolf', role: 'Claw Bruiser', color: '#8a8a92',
+  blurb: 'A cursed hunter half-swallowed by the beast within. Lunges with rending claws, pounces across the stage, and works himself into a blood frenzy that trades defense for raw power.',
+  stats: { weight: 108, walk: 3.2, run: 6.8, airSpeed: 3.9, airAccel: 0.3, traction: 0.44, gravity: 0.56, fall: 9.8, fastFall: 14.5, jump: 12.2, djump: 11.2, jumps: 2, w: 32, h: 94 },
+  rig: RIGS.vargr, fx: 'slash', maxCharge: 60, throws: defaultThrows(1.05),
+  specials: { n: ['Rending Claw', 'A lunging multi-hit claw swipe.'], s: ['Pounce', 'Leap forward and crash down on prey.'], u: ['Howling Leap', 'A rising howl and clawing leap.'], d: ['Blood Frenzy', 'Roar to gain armor and boosted damage.'] },
+  signature: 'Lunging claws + pounce + blood-frenzy buff',
+  ai: { range: 70, zoner: false, grabby: 0.4, recovery: 'up' },
+  ratings: { power: 8, speed: 7, range: 4, weight: 6, air: 5 },
+  moves: {
+    ...buildNormals({ style: 'fist', pw: 1.15, kbm: 1.05, sp: 0.9, rg: 1.05, fx: 'slash', anim: 'wolf', trailCol: '#ff5a5a' }),
+    nspec: {
+      name: 'Rending Claw', startup: 10, active: 10, recovery: 18, pose: 'lunge',
+      hits: [H({ bone: 'hand', r: 24, from: 10, to: 20, rehit: 4, dmg: 2.4, bkb: 2, ks: 0.1, ang: 48, fx: 'slash' }), H({ bone: 'hand', r: 26, from: 20, to: 23, dmg: 6, bkb: 6, ks: 0.8, ang: 42, fx: 'slash', stop: 2 })],
+      ev: [{ at: 9, fn: (f, g) => { f.vx = 6.5 * f.facing; g.afterimage(f, '#ff5a5a'); g.snd('swing'); } }],
+      tick: (f, g, mf) => { if (mf >= 10 && mf < 20 && mf % 4 === 0) { g.spark(f.x + f.facing * 26, f.y - 44, '#ff5a5a', undefined, 3, 6); } if (mf >= 9 && mf < 20) f.vx = 6 * f.facing; },
+    },
+    sspec: {
+      name: 'Pounce', startup: 12, active: 16, recovery: 20, pose: 'dive', gravMul: 0.9,
+      hits: [H({ bone: 'hand', r: 28, from: 16, to: 28, dmg: 11, bkb: 7, ks: 0.9, ang: 48, fx: 'slash', stop: 3 })],
+      ev: [{ at: 11, fn: (f, g) => { f.vx = 8 * f.facing; f.vy = -8; f.grounded = false; g.burst(f.x, f.y, '#8a8a92', 12, 4); g.snd('djump'); } }],
+      tick: (f, _g, mf) => { if (mf >= 12 && mf < 16) f.vy = Math.min(f.vy + 0.6, 4); },
+    },
+    uspec: {
+      name: 'Howling Leap', startup: 7, active: 22, recovery: 18, pose: 'rise', helpless: true, gravMul: 0.3,
+      hits: [H({ bone: 'hand', r: 26, from: 7, to: 27, rehit: 6, dmg: 2, bkb: 3, ks: 0.1, ang: 84, fx: 'slash' }), H({ bone: 'hand', r: 30, from: 27, to: 31, dmg: 7, bkb: 7, ks: 0.9, ang: 84, fx: 'slash', stop: 2 })],
+      ev: [{ at: 6, fn: (f, g) => { f.vy = -13; f.grounded = false; g.ring(f.x, f.y - 30, '#ff5a5a', 60); g.snd('djump'); } }],
+      tick: (f, _g, mf) => { if (mf > 6 && mf < 27) f.vy = Math.min(f.vy, -10 + (mf - 6) * 0.2); },
+    },
+    dspec: {
+      name: 'Blood Frenzy', startup: 14, active: 4, recovery: 20, pose: 'flex', hits: [],
+      ev: [{ at: 14, fn: (f, g) => { f.armorT = 120; f.buffT = 420; f.dmgMul = 1.3; g.ring(f.x, f.y - 45, '#ff5a5a', 80); g.burst(f.x, f.y - 45, '#ff5a5a', 18, 5); g.shake(4); g.snd('charge'); } }],
+    },
+  },
+};
+
+// ============================================================ PIX (glimmer sprite, triple-jump fairy)
+const PIX: CharDef = {
+  id: 'pix', name: 'Pix', title: 'The Glimmer Sprite', role: 'Aerial Zoner', color: '#ff8ad0',
+  blurb: 'A thumb-sized fae of pure glimmerlight. Triple-jumps through the air, peppers foes with homing sparkles, and twinkles out of danger. Featherweight — one clean hit sends her flying.',
+  stats: { weight: 62, walk: 3.0, run: 5.8, airSpeed: 4.6, airAccel: 0.4, traction: 0.4, gravity: 0.38, fall: 6.5, fastFall: 10, jump: 11, djump: 10.5, jumps: 3, w: 22, h: 70 },
+  rig: RIGS.pix, fx: 'magic', maxCharge: 60, throws: defaultThrows(0.7),
+  specials: { n: ['Glimmer Bolt', 'A fast homing sparkle.'], s: ['Sparkle Mine', 'A glittering mine that pops on approach.'], u: ['Pixie Lift', 'A floaty lift that refreshes your jumps.'], d: ['Twinkle', 'A counter — vanish and reappear behind the foe.'] },
+  signature: 'Triple jump + homing glimmers + twinkle teleport',
+  ai: { range: 160, zoner: true, grabby: 0.05, projSpecial: 'nspec', recovery: 'teleport' },
+  ratings: { power: 3, speed: 8, range: 6, weight: 1, air: 10 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 0.7, kbm: 0.75, sp: 0.75, rg: 0.85, fx: 'magic', anim: 'sprite', trailCol: '#ffe9a0' }),
+    nspec: {
+      name: 'Glimmer Bolt', startup: 10, active: 2, recovery: 12, pose: 'cast', hits: [], sfx: 'magic',
+      ev: [{ at: 10, fn: (f, g) => { g.spawn(f, { kind: 'orb', dx: 22, dy: -40, vx: 8, r: 8, life: 100, pierce: true, dmg: 4.5, bkb: 3, ks: 0.35, ang: 40, fx: 'magic', col: '#ffe9a0', col2: '#ffffff', solidDie: false,
+        tick: (p, gg) => { if (p.age > 10) { const t = nearestFoe(p, p.owner, gg); if (t) { const dx = t.x - p.x, dy = t.y - 40 - p.y, m = Math.hypot(dx, dy) || 1; p.vx += (dx / m * 7.5 - p.vx) * 0.1; p.vy += (dy / m * 7.5 - p.vy) * 0.1; p.face = p.vx >= 0 ? 1 : -1; } } if (p.age % 3 === 0) gg.burst(p.x, p.y, '#ffe9a0', 1, 1, 3, 12); } }); g.snd('magic'); } }],
+    },
+    sspec: {
+      name: 'Sparkle Mine', startup: 12, active: 2, recovery: 16, pose: 'sweep', hits: [],
+      ev: [{ at: 12, fn: (f, g) => {
+        const mine = g.projs.filter((p) => p.kind === 'spark' && p.owner === f.idx);
+        if (mine.length >= 3) mine[0].dead = true;
+        g.spawn(f, { kind: 'spark', dx: 40, dy: -8, vx: 0, r: 14, life: 600, armed: false, dmg: 7, bkb: 5, ks: 0.7, ang: 76, fx: 'magic', col: '#ffe9a0', col2: '#ff8ad0', solidDie: false, reflectable: false, hp: 0, data: { passive: 1 },
+          tick: (p, gg) => { if (p.armed || p.age < 18) return; const t = nearestFoe(p, p.owner, gg); if (t && Math.abs(t.x - p.x) < 44 && Math.abs(t.y - p.y) < 60) { p.armed = true; p.r = 44; p.life = Math.min(p.life, 5); p.data.passive = 0; p.hitMap = {}; gg.burst(p.x, p.y, '#ffe9a0', 22, 7, 4, 24); gg.ring(p.x, p.y, '#ff8ad0', 66); gg.snd('magic', 0.7); } },
+        }); g.snd('magic');
+      } }],
+    },
+    uspec: {
+      name: 'Pixie Lift', startup: 6, active: 24, recovery: 14, pose: 'castUp', helpless: true, invuln: [2, 14], gravMul: 0.15,
+      hits: [H({ bone: 'tip', r: 22, from: 6, to: 28, rehit: 7, dmg: 1.6, bkb: 2, ks: 0.1, ang: 84, fx: 'magic' })],
+      ev: [{ at: 5, fn: (f, g) => { f.vy = -11; f.grounded = false; f.jumpsLeft = f.stats.jumps; g.burst(f.x, f.y, '#ffe9a0', 16, 4, 3, 22, true); g.ring(f.x, f.y - 10, '#ff8ad0', 40); g.snd('djump'); } }],
+      tick: (f, g, mf) => { if (mf > 5 && mf < 28) { f.vy = Math.min(f.vy, -8 + (mf - 5) * 0.15); if (mf % 3 === 0) g.burst(f.x + rnd(-10, 10), f.y + 4, '#ffe9a0', 1, 1.5, 3, 14, true); } },
+    },
+    dspec: {
+      name: 'Twinkle', startup: 5, active: 6, recovery: 18, pose: 'guard', pose2: 'cast',
+      counter: { from: 3, to: 22, strike: 24, whiff: 36, onTrigger: (f, g, att) => { g.burst(f.x, f.y - 36, '#ffe9a0', 18, 6); g.snd('warp'); if (att) { f.x = att.x - att.facing * 42; f.y = att.y; f.facing = att.facing; } f.hideT = 3; g.afterimage(f, '#ffe9a0'); } },
+      hits: [H({ bone: 'tip', r: 26, from: 24, to: 30, dmg: 8, bkb: 6, ks: 0.8, ang: 45, fx: 'magic', stop: 3 })],
+    },
+  },
+};
+
+// ============================================================ SHIRO (pale blade, iai samurai)
+const SHIRO: CharDef = {
+  id: 'shiro', name: 'Shiro', title: 'The Pale Blade', role: 'Iai Duelist', color: '#b0c8ff',
+  blurb: 'A white-haired sword saint who practices the art of the instant draw. Waits in perfect stillness, then blinks forward with a cutting iai slash, and punishes every mistake with an empty-mind counter.',
+  stats: { weight: 96, walk: 2.9, run: 6.0, airSpeed: 3.7, airAccel: 0.28, traction: 0.46, gravity: 0.54, fall: 9.2, fastFall: 13.5, jump: 12.3, djump: 11.3, jumps: 2, w: 28, h: 95 },
+  rig: RIGS.shiro, fx: 'slash', maxCharge: 60, throws: defaultThrows(1.0),
+  specials: { n: ['Iai Slash', 'A blinding quick-draw dash slash.'], s: ['Crescent Moon', 'A wide rising arc that guards the sky.'], u: ['Rising Moon', 'A leaping upward cut.'], d: ['Empty Mind', 'A counter — sheathe, then draw in a flash.'] },
+  signature: 'Iai quick-draw + crescent arc + empty-mind counter',
+  ai: { range: 90, zoner: false, grabby: 0.2, recovery: 'up' },
+  ratings: { power: 7, speed: 8, range: 6, weight: 4, air: 6 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 1.05, kbm: 1.0, sp: 0.85, rg: 1.15, fx: 'slash', anim: 'samurai', trailCol: '#b0c8ff' }),
+    nspec: {
+      name: 'Iai Slash', startup: 8, active: 8, recovery: 18, pose: 'rush', invuln: [4, 12], gravMul: 0.4,
+      hits: [H({ bone: 'tip', r: 30, from: 10, to: 16, dmg: 10, bkb: 7, ks: 0.9, ang: 40, fx: 'slash', stop: 3 }), H({ bone: 'mid', r: 26, from: 10, to: 16, dmg: 10, bkb: 7, ks: 0.9, ang: 40, fx: 'slash' })],
+      ev: [{ at: 7, fn: (f, g) => { g.burst(f.x, f.y - 40, '#b0c8ff', 14, 5); g.afterimage(f, '#b0c8ff'); f.x += f.facing * 110; f.vx = 5 * f.facing; f.hideT = 2; g.snd('warp'); g.burst(f.x, f.y - 40, '#b0c8ff', 14, 5); } }],
+    },
+    sspec: {
+      name: 'Crescent Moon', startup: 12, active: 10, recovery: 20, pose: 'spinSlash',
+      hits: [H({ bone: 'tip', r: 34, from: 12, to: 22, dmg: 11, bkb: 7, ks: 0.9, ang: 60, fx: 'slash', stop: 2 }), H({ bone: 'mid', r: 28, from: 12, to: 22, dmg: 11, bkb: 7, ks: 0.9, ang: 60, fx: 'slash' })],
+      ev: [{ at: 11, fn: (f, g) => { g.ring(f.x, f.y - 44, '#b0c8ff', 60); g.snd('heavySwing'); } }],
+      tick: (f, g, mf) => { if (mf >= 12 && mf < 22 && mf % 3 === 0) g.spark(f.x + f.facing * 20, f.y - 50, '#b0c8ff', undefined, 3, 7); },
+    },
+    uspec: {
+      name: 'Rising Moon', startup: 7, active: 24, recovery: 18, pose: 'rise', helpless: true, gravMul: 0.3,
+      hits: [H({ bone: 'tip', r: 26, from: 7, to: 28, rehit: 6, dmg: 2, bkb: 3, ks: 0.1, ang: 84, fx: 'slash' }), H({ bone: 'tip', r: 30, from: 28, to: 32, dmg: 7, bkb: 7, ks: 0.9, ang: 84, fx: 'slash', stop: 2 })],
+      ev: [{ at: 6, fn: (f, g) => { f.vy = -13; f.grounded = false; g.ring(f.x, f.y - 20, '#b0c8ff', 50); g.snd('djump'); } }],
+      tick: (f, _g, mf) => { if (mf > 6 && mf < 28) f.vy = Math.min(f.vy, -10 + (mf - 6) * 0.2); },
+    },
+    dspec: {
+      name: 'Empty Mind', startup: 4, active: 8, recovery: 24, pose: 'guard', pose2: 'swingHigh',
+      counter: { from: 3, to: 24, strike: 26, whiff: 42, onTrigger: (f, g, att) => { g.burst(f.x, f.y - 40, '#b0c8ff', 20, 7); g.snd('warp'); if (att) { f.x = att.x - att.facing * 48; f.y = att.y; f.facing = att.facing; } f.hideT = 3; g.afterimage(f, '#b0c8ff'); g.shake(4); } },
+      hits: [H({ bone: 'tip', r: 32, from: 26, to: 32, dmg: 14, bkb: 8.5, ks: 1.05, ang: 45, fx: 'slash', stop: 4 })],
+    },
+  },
+};
+
 // ============================================================ SKYFORGE SURGE (universal super)
 // A Final-Smash-style nova themed by each fighter's element. Triggered with Shield+Special
 // when the surge meter is full; the meter builds from damage dealt and taken.
@@ -770,6 +994,6 @@ function makeSurge(c: CharDef): Move {
   };
 }
 
-export const ROSTER: CharDef[] = [SOL, BRANNOC, ZEPHYRA, ORIN, GORRUM, THISTLE, JINX, DYNAMO, MORROW, CINDER, FROST, VEX, PIPER, TALON, TALOS, SERAPH, SKAR, RUNA];
+export const ROSTER: CharDef[] = [SOL, BRANNOC, ZEPHYRA, ORIN, GORRUM, THISTLE, JINX, DYNAMO, MORROW, CINDER, FROST, VEX, PIPER, TALON, TALOS, SERAPH, SKAR, RUNA, NERIDA, KAIRO, BOONE, VARGR, PIX, SHIRO];
 for (const c of ROSTER) c.moves.surge = makeSurge(c);
 export { foes };

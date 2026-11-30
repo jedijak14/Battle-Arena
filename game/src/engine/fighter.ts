@@ -489,7 +489,7 @@ export class Fighter {
     if (!this.grounded) { this.enter('air'); return; }
     if (this.shield <= 0) { this.shield = 0; this.enter('stun'); this.vy = -9; this.grounded = false; this.vx = 0; g.snd('ko', 0.5); g.burst(this.x, this.y - 50, '#fff', 20, 6); return; }
     if (this.want('jump')) { this.eat('jump'); this.enter('jumpsquat'); return; }
-    if (this.want('grab') || (this.want('attack') && !c.digital) || this.want('attack')) {
+    if (this.want('grab') || this.want('attack')) {
       this.eat('grab'); this.eat('attack'); this.startMove('grab', g); return;
     }
     if (this.fl.d < 6 && c.y > 0.6) { this.invuln = 18; this.enter('dodge'); g.snd('warp', 0.3); return; }

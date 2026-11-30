@@ -1,6 +1,6 @@
 // Opening cinematic, inspired by platform-fighter reveal trailers:
 // a light streak, rapid fighter cut-ins (each showing a signature attack),
-// the full 18-fighter roster lining up, a clash cross-flash and the logo slam.
+// the full 24-fighter roster lining up, a clash cross-flash and the logo slam.
 // Any input skips. The timeline is frame-deterministic so it always plays through.
 import { useEffect, useRef } from 'react';
 import { Fighter } from '../engine/fighter';
@@ -163,7 +163,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
       if (ta > 0) {
         c.save(); c.globalAlpha = ta; c.font = '700 italic 20px "Barlow Condensed", sans-serif';
         c.textAlign = 'center'; c.fillStyle = '#ffd88a';
-        c.fillText('E I G H T E E N   F I G H T E R S   ·   O N E   A R E N A', cx, cy + size * 0.85);
+        c.fillText('T W E N T Y - F O U R   F I G H T E R S   ·   O N E   A R E N A', cx, cy + size * 0.85);
         c.restore();
       }
     };
@@ -214,7 +214,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         if (u > 60) { const wu = (u - 60) / 10; c.save(); c.transform(1, 0, -0.35, 1, 0, 0); c.fillStyle = '#05030e'; c.fillRect(-W * 0.4 + W * 1.8 * (1 - easeIn(wu)) - W, 0, W * 2, H); c.restore(); }
         c.restore();
       } else if (t < CLASH_START) {
-        // full 18-fighter lineup, camera pan, colour sweep
+        // full 24-fighter lineup, camera pan, colour sweep
         const u = t - LINE_START, pan = easeOut(u / 140) * 2 - 1; // -1..1
         const sky = c.createLinearGradient(0, 0, 0, H);
         sky.addColorStop(0, '#131033'); sky.addColorStop(0.7, '#2a1a4a'); sky.addColorStop(1, '#0a0718');
@@ -232,7 +232,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
           if (lit) { c.save(); c.globalAlpha = 0.35; c.fillStyle = ROSTER[i].color; c.beginPath(); c.ellipse(x, gy + 4, 34, 6, 0, 0, 7); c.fill(); c.restore(); }
         }
         c.save(); c.font = '700 italic 18px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffd88a'; c.globalAlpha = clamp01((u - 30) / 20);
-        c.fillText('E I G H T E E N   F I G H T E R S', W / 2, H * 0.16); c.restore();
+        c.fillText('T W E N T Y - F O U R   F I G H T E R S', W / 2, H * 0.16); c.restore();
       } else if (t < LOGO_START) {
         // the clash — Sol's overhead blade meets Skar's spinning mantis slash
         const u = t - CLASH_START;

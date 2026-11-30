@@ -41,6 +41,12 @@ const ANIM: Record<string, Record<string, string>> = {
   seraph: { jab1: 'thrust', jab2: 'wing', jab3: 'rise', ftilt: 'thrust', utilt: 'wing', fsmash: 'thrust', usmash: 'wing', fair: 'thrust', uair: 'wing', dair: 'diveKick', nair: 'spinSlash' },
   mantis: { jab1: 'claw', jab2: 'backhand', jab3: 'spinSlash', ftilt: 'claw', dtilt: 'sweepKick', fsmash: 'spinSlash', dashAtk: 'lunge', fair: 'claw', uair: 'flip', dair: 'diveKick', nair: 'spinSlash' },
   runes: { jab1: 'cast', jab2: 'castWave', jab3: 'thrust', ftilt: 'thrust', utilt: 'castUp', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', fair: 'cast', uair: 'castUp', nair: 'twirl' },
+  duelist: { jab1: 'thrust', jab2: 'thrust', jab3: 'lunge', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'lunge', usmash: 'upSwing', dsmash: 'spinLow', nair: 'spinSlash', fair: 'thrust', uair: 'upSwing', dair: 'stomp' },
+  monk: { jab1: 'doublePalm', jab2: 'elbow', jab3: 'knee', ftilt: 'doublePalm', utilt: 'uppercut', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'doublePalm', usmash: 'uppercut', dsmash: 'spinLow', nair: 'spin', fair: 'doublePalm', uair: 'uppercut', dair: 'stomp' },
+  gunner: { jab1: 'thrust', jab2: 'punch', jab3: 'pound', ftilt: 'thrust', utilt: 'uppercut', dtilt: 'sweep', dashAtk: 'rush', fsmash: 'pound', usmash: 'castUp', dsmash: 'pound', nair: 'spin', fair: 'thrust', uair: 'uppercut', dair: 'stomp' },
+  wolf: { jab1: 'claw', jab2: 'claw', jab3: 'headbutt', ftilt: 'claw', utilt: 'uppercut', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'swingHigh', usmash: 'uppercut', dsmash: 'spinLow', nair: 'spin', fair: 'claw', uair: 'flip', dair: 'diveKick' },
+  sprite: { jab1: 'cast', jab2: 'castWave', jab3: 'twirl', ftilt: 'cast', utilt: 'castUp', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', nair: 'twirl', fair: 'cast', uair: 'castUp', dair: 'diveKick' },
+  samurai: { jab1: 'swingLow', jab2: 'swingHigh', jab3: 'spinSlash', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'spinSlash', usmash: 'upSwing', dsmash: 'spinLow', nair: 'spinSlash', fair: 'swingHigh', uair: 'upSwing', dair: 'stomp' },
 };
 
 export function buildNormals(k: Kit): Record<string, Move> {

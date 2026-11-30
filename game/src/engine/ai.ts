@@ -145,7 +145,6 @@ export class AI {
     const ontop = f.ground?.solid;
     if (edgeNear && ontop) want = 0;
     if (Math.abs(want) > 0) c.x = want * (ad > range + 120 ? 1 : 0.55);
-    if (Math.abs(dy) < 30) f.facing = f.facing; // no-op: facing is handled by movement/attacks
 
     // platform navigation
     if (dy < -90 && ad < 130 && this.jumpT-- <= 0 && Math.random() < 0.15 + P.aggr * 0.1) { c.jump = true; this.jumpT = 25; }

@@ -137,7 +137,7 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventur
 
         <div className="anim-rise flex max-w-md items-center gap-2 text-white/45" style={{ animationDelay: '420ms' }}>
           <BoltIcon size={14} className="text-amber-400/70" />
-          <span className="font-ui text-[11px] font-bold uppercase tracking-[0.22em]">18 fighters · 13 stages · adventure · online & local play</span>
+          <span className="font-ui text-[11px] font-bold uppercase tracking-[0.22em]">24 fighters · 13 stages · adventure · online & local play</span>
         </div>
       </div>
 
