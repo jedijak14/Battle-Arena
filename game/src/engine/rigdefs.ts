@@ -1,4 +1,4 @@
-// Twenty-four hand-built articulated rigs. Each has its own proportions, palette, props and painter callbacks.
+// Twenty-five hand-built articulated rigs (24 public + the secret God). Each has its own proportions, palette, props and painter callbacks.
 import { eyes, INK, type FView, type Painter, type RigDef } from './rigs';
 import { clamp, shade, TAU } from './util';
 import type { V2 } from './pose';
@@ -1080,5 +1080,53 @@ export const shiro: RigDef = {
   },
 };
 
-export const RIGS = { brannoc, zephyra, orin, gorrum, thistle, jinx, sol, dynamo, morrow, cinder, frost, vex, piper, talon, talos, seraph, skar, runa, nerida, kairo, boone, vargr, pix, shiro };
+// ---------------------------------------------------------------- GOD (secret almighty, floating light)
+export const god: RigDef = {
+  d: { torsoH: 30, torsoW: 20, headR: 11, uArm: 19, fArm: 18, armW: 8, thigh: 23, shin: 23, legW: 9, handR: 5, footL: 14 },
+  idle: { aF: [0.5, 1.6], aB: [-0.3, 1.4], lean: 0.03, lF: [0.2, 0.3], lB: [-0.2, 0.3] },
+  pal: { skin: '#f8ecd8', main: '#fffdf4', sub: '#ffd86a', accent: '#ffffff', dark: '#b09a5a', glow: '#fff3b0' },
+  armSwing: 0.25, foot: 'bare', hover: 10,
+  colors: { arm: '#fffdf4', leg: '#f4ecd8', hand: '#f8ecd8', foot: '#ffd86a', torso: '#fffdf4' },
+  back(p, v) {
+    const k = v.sk, flap = wave(v, 0, 6, 0.12) + (v.grounded ? 0 : 9);
+    for (const s of [-1, 1]) { // three pairs of light-wings
+      for (let i = 0; i < 3; i++) {
+        const sp = i * 7, fl = flap + i * 3;
+        p.blob([k.neck.x - 2, k.neck.y + 2, k.neck.x - 16 + s * sp * 0.4, k.neck.y - 14 - fl + i * 8, k.neck.x - 40 + s * sp, k.neck.y - 4 - fl + i * 10, k.neck.x - 30 + s * sp * 0.6, k.neck.y + 18, k.neck.x - 8, k.neck.y + 16], i === 1 ? '#ffffff' : '#fff3b0');
+      }
+      p.line([k.neck.x - 8, k.neck.y + 4, k.neck.x - 34 + s * 4, k.neck.y - flap * 0.5], 1.4, '#ffd86a');
+    }
+    p.glow(k.neck.x - 10, k.neck.y, 46, '#fff3b0', 0.35);
+  },
+  torso(p) {
+    p.blob([-8, 2, 8, 2, 10, -14, 9, -30, -9, -30, -10, -14], '#fffdf4');
+    p.rrect(-10, -30, 20, 5, 2, '#ffd86a');
+    p.rrect(-9, -6, 18, 5, 1.5, '#ffd86a');
+    p.poly([-3, -26, 3, -26, 4, -10, 0, -6, -4, -10], '#fff3b0');
+    p.dot(0, -19, 2.4, '#fff');
+    p.glow(0, -19, 12, '#fff3b0', 0.5);
+  },
+  head(p, v) {
+    const R = 11;
+    p.circle(0, 0, R, '#f8ecd8');
+    p.blob([-R, -2, -R * 0.8, -R, R * 0.5, -R * 1.1, R, -R * 0.3, R * 0.3, -R * 0.5, -R * 0.3, -R * 0.3], '#ffd86a');
+    eyes(p, v, R * 0.36, R * 0.1, 2, { col: '#fff', pupil: '#c89a3a', gap: 6 });
+    if (p.det) { p.c.save(); p.c.strokeStyle = '#fff3b0'; p.c.lineWidth = 3; p.c.beginPath(); p.c.ellipse(0, -R - 9, R * 1.05, R * 0.34, 0, 0, TAU); p.c.stroke(); p.c.restore(); }
+    p.glow(0, -R - 9, 22, '#fff3b0', 0.7);
+    p.glow(0, 0, R * 1.6, '#fffdf4', 0.25);
+  },
+  front(p, v) {
+    const k = v.sk;
+    for (const s of [k.sB, k.sF]) p.dot(s.x, s.y - 1, 4, '#ffd86a');
+    if (v.atk || v.buff) { p.glow(k.hF.x, k.hF.y, 20, '#fff3b0', 0.7); p.glow(k.hB.x, k.hB.y, 16, '#fff3b0', 0.5); }
+  },
+  handFx(p, v) {
+    if (!v.atk) return;
+    const k = v.sk;
+    p.glow(k.hF.x, k.hF.y, 26, '#ffffff', 0.6);
+    p.dot(k.hF.x, k.hF.y, 4, '#fff');
+  },
+};
+
+export const RIGS = { brannoc, zephyra, orin, gorrum, thistle, jinx, sol, dynamo, morrow, cinder, frost, vex, piper, talon, talos, seraph, skar, runa, nerida, kairo, boone, vargr, pix, shiro, god };
 export { shade };

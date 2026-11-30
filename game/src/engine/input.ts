@@ -68,9 +68,9 @@ class InputManager {
     const [lx, ly] = this.dz(ax[0] ?? 0, ax[1] ?? 0, s.deadzone);
     const [rx, ry] = this.dz(ax[2] ?? 0, ax[3] ?? 0, Math.max(0.25, s.deadzone));
     const b = (i: number) => !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5);
-    const dpx = (b(15) ? 1 : 0) - (b(14) ? 1 : 0), dpy = (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
-    if (lx !== 0 || ly !== 0) { c.x = lx; c.y = ly; c.digital = false; }
-    else { c.x = dpx; c.y = dpy; c.digital = true; }
+    // Movement is analog-stick only. The D-pad no longer moves the fighter — it still
+    // navigates menus (see navEvents), so it can't drift the character around mid-match.
+    c.x = lx; c.y = ly; c.digital = false;
     c.cx = rx; c.cy = ry;
     for (const a of ACTIONS) c[a] = b(s.pad[a]);
     // L1 also shields for convenience (standard layout)

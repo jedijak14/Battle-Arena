@@ -19,6 +19,9 @@ export interface WorldHit { x: number; y: number; r: number; hb: Hitbox; i: numb
 export class Fighter {
   idx: number; char: CharDef; stats: CharStats; name: string;
   cpu = false; level = 2; color = '#fff';
+  // God's Smash morph: char swaps to a random fighter for a while; baseChar remembers the
+  // true form so the one-shot passive and the revert survive the transformation.
+  baseChar: CharDef | null = null; morphT = 0;
   x = 0; y = 0; vx = 0; vy = 0; facing: 1 | -1 = 1; grounded = false;
   ground: { solid?: Solid; plat?: Plat } | null = null;
   percent = 0; stocks = 3; kos = 0; falls = 0; dmgDealt = 0; alive = true; respT = 0;
@@ -55,6 +58,19 @@ export class Fighter {
   get h() { return this.stats.h; }
   get idlePose(): Pose { return fullPose(basePose(), this.char.rig.idle); }
   get onGround() { return this.grounded; }
+  /** True for God even while morphed into another fighter — the almighty always one-shots. */
+  get isGod() { return (this.baseChar ?? this.char).id === 'god'; }
+
+  /** God's Smash: become a random fighter for a while, then revert to the divine form. */
+  morphTo(g: Game, char: CharDef) {
+    if (!this.baseChar) this.baseChar = this.char;
+    this.char = char; this.morphT = 420;
+    this.pose = fullPose(basePose(), char.rig.idle);
+    g.flash('#ffffff', 0.28); g.shake(6); g.zoomPunch = 0.06;
+    g.ring(this.x, this.y - 44, '#fff3b0', 100, 20);
+    g.burst(this.x, this.y - 44, char.rig.pal.glow, 26, 8, 6, 30);
+    g.afterimage(this, '#fff3b0'); g.snd('warp'); g.say(char.name.toUpperCase() + '!', 42);
+  }
 
   reset(x: number, y: number, face: 1 | -1) {
     this.x = x; this.y = y; this.vx = this.vy = 0; this.facing = face; this.grounded = false; this.ground = null;
@@ -62,6 +78,7 @@ export class Fighter {
     this.armorT = this.buffT = this.reflectT = this.hideT = 0; this.dmgMul = 1; this.helpless = false; this.upUsed = false; this.airdodgeUsed = false;
     this.holding = this.heldBy = null; this.ledge = null; this.hitstop = 0; this.shield = 100; this.invuln = 0; this.trail = []; this.surge = 0;
     this.speedT = this.starT = 0; this.lastHitBy = -1; this.lastHitT = 0; this.comboHits = this.comboDmg = this.comboT = 0;
+    if (this.baseChar) { this.char = this.baseChar; this.baseChar = null; } this.morphT = 0;
   }
 
   // ------------------------------------------------------------------ input
@@ -141,6 +158,15 @@ export class Fighter {
     if (this.reflectT > 0) this.reflectT--;
     if (this.speedT > 0) this.speedT--;
     if (this.starT > 0) this.starT--;
+    if (this.morphT > 0) {
+      this.morphT--;
+      if (this.morphT === 0 && this.baseChar) {
+        this.char = this.baseChar; this.baseChar = null;
+        this.pose = fullPose(basePose(), this.char.rig.idle);
+        g.flash('#ffffff', 0.22); g.ring(this.x, this.y - 44, '#fff3b0', 90, 18);
+        g.burst(this.x, this.y - 44, '#fff3b0', 22, 7, 5, 26); g.snd('warp'); g.say('GOD!', 40);
+      }
+    }
     if (this.hideT > 0) this.hideT--;
     if (this.ledgeCd > 0) this.ledgeCd--;
     if (this.parryT > 0) this.parryT--;
@@ -734,8 +760,13 @@ export class Fighter {
         const tpl = TEMPLATES[useP2 ? m.pose2! : m.pose] ?? TEMPLATES.punch;
         const stt = useP2 ? 0 : m.startup, mf = useP2 ? this.mf - m.startup : this.mf;
         const holdFrame = m.chargeAt !== undefined && this.mf === m.chargeAt;
-        let pose = attackPose(base, tpl, stt, m.active, m.recovery, holdFrame ? Math.floor(m.startup * 0.55) : mf);
-        if (m.counter && this.isCountering()) pose = attackPose(base, TEMPLATES[m.pose], m.startup, m.active, m.recovery, Math.floor(m.startup * 0.6));
+        let pose = attackPose(base, tpl, stt, m.active, m.recovery, holdFrame ? Math.floor(m.startup * 0.55) : mf, m.dyn);
+        if (m.counter && this.isCountering()) pose = attackPose(base, TEMPLATES[m.pose], m.startup, m.active, m.recovery, Math.floor(m.startup * 0.6), m.dyn);
+        // Hop: lift the body off the ground through the active window (sprites, raptors, seraph…).
+        if (m.dyn?.hop && this.grounded && !useP2) {
+          const hp = Math.sin(Math.PI * clamp((this.mf - m.startup + 3) / (m.active + 8), 0, 1));
+          if (hp > 0.03) { pose.free = true; pose.hipY = -(r.d.thigh + r.d.shin) * 0.96 + pose.hipY - m.dyn.hop * hp; }
+        }
         target = pose; k = 1;
         if (holdFrame) { target = { ...target, lean: target.lean + Math.sin(t * 1.4) * 0.03 }; }
         break;
@@ -782,7 +813,7 @@ export class Fighter {
         const total = m.startup + m.active + m.recovery + 22, mf = Math.floor(t * 0.7) % total, use2 = m.pose2 && mf >= m.startup;
         const tpl = TEMPLATES[use2 ? m.pose2! : m.pose] ?? TEMPLATES.punch;
         this.move = m; this.mf = Math.min(mf, m.startup + m.active + m.recovery - 1); this.state = 'attack';
-        pose = attackPose(base, tpl, use2 ? 0 : m.startup, m.active, m.recovery, use2 ? mf - m.startup : Math.min(mf, m.startup + m.active + m.recovery));
+        pose = attackPose(base, tpl, use2 ? 0 : m.startup, m.active, m.recovery, use2 ? mf - m.startup : Math.min(mf, m.startup + m.active + m.recovery), m.dyn);
       }
     }
     this.pose = pose; this.solve();

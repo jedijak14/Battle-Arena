@@ -1,4 +1,5 @@
-// The roster: twenty-four original fighters. Each has unique stats, rig, normals-kit and four bespoke specials.
+// The roster: twenty-four original fighters plus a secret almighty (God, unlocked by typing
+// the code GOD). Each has unique stats, rig, normals-kit and four bespoke specials.
 import type { CharDef, Move } from './types';
 import { buildNormals, defaultThrows, H } from './moves';
 import { RIGS } from './rigdefs';
@@ -994,6 +995,76 @@ function makeSurge(c: CharDef): Move {
   };
 }
 
-export const ROSTER: CharDef[] = [SOL, BRANNOC, ZEPHYRA, ORIN, GORRUM, THISTLE, JINX, DYNAMO, MORROW, CINDER, FROST, VEX, PIPER, TALON, TALOS, SERAPH, SKAR, RUNA, NERIDA, KAIRO, BOONE, VARGR, PIX, SHIRO];
+// ============================================================ GOD (secret almighty)
+// Unlocked by typing the code GOD on a menu. Every hit is a one-shot KO (see Game.hit).
+// Specials summon different powers; any Smash morphs him into a random fighter for a while.
+function summonPower(f: Fighter, g: Game) {
+  const roll = Math.floor(rnd(0, 6));
+  const base = { dx: 26, dy: -46, life: 90, dmg: 9, bkb: 6, ks: 0.8, ang: 42 };
+  g.ring(f.x + f.facing * 20, f.y - 46, '#fff3b0', 40); g.snd('magic');
+  if (roll === 0) { // holy homing spear
+    g.spawn(f, { ...base, kind: 'kunai', vx: 11, r: 10, fx: 'magic', col: '#fffbe0', col2: '#ffd86a', pierce: true, solidDie: false,
+      tick: (p, gg) => { if (p.age > 8) { const t = nearestFoe(p, p.owner, gg); if (t) { const dx = t.x - p.x, dy = t.y - 40 - p.y, m = Math.hypot(dx, dy) || 1; p.vx += (dx / m * 10 - p.vx) * 0.12; p.vy += (dy / m * 10 - p.vy) * 0.12; p.face = p.vx >= 0 ? 1 : -1; } } if (p.age % 3 === 0) gg.burst(p.x, p.y, '#fff3b0', 1, 1, 3, 12); } });
+  } else if (roll === 1) { // exploding fire orb
+    g.spawn(f, { ...base, kind: 'orb', vx: 8, r: 12, fx: 'fire', col: '#ff9a3a', col2: '#ff5a3a', grav: 0.05,
+      onDie: (p, gg) => { gg.burst(p.x, p.y, '#ff9a3a', 20, 7); gg.ring(p.x, p.y, '#ff5a3a', 60); gg.snd('explode', 0.6); gg.shake(4); } });
+  } else if (roll === 2) { // fast lightning bolt
+    g.spawn(f, { ...base, kind: 'kunai', vx: 16, r: 8, fx: 'elec', col: '#9fe8ff', col2: '#5ef2ff', life: 50, pierce: true });
+  } else if (roll === 3) { // arcing nature seed
+    g.spawn(f, { ...base, kind: 'orb', vx: 7, vy: -6, r: 11, fx: 'nature', col: '#b8ff7a', col2: '#7ad04a', grav: 0.16, dmg: 11 });
+  } else if (roll === 4) { // piercing shadow wave
+    g.spawn(f, { ...base, kind: 'wave', vx: 9, r: 14, fx: 'shadow', col: '#b58aff', col2: '#7a4aff', pierce: true, solidDie: false, life: 40 });
+  } else { // bouncing ice shard
+    g.spawn(f, { ...base, kind: 'orb', vx: 9, r: 10, fx: 'magic', col: '#9fdcff', col2: '#ffffff', grav: 0.1, data: { bounces: 2 }, dmg: 8 });
+  }
+  g.say(['HOLY!', 'FIRE!', 'LIGHTNING!', 'NATURE!', 'SHADOW!', 'ICE!'][roll], 30);
+}
+function morphRandom(f: Fighter, g: Game) {
+  const ci = Math.floor(rnd(0, 24)); // any of the 24 public fighters
+  f.morphTo(g, ROSTER[ci]);
+}
+const GOD: CharDef = {
+  id: 'god', name: 'God', title: 'The Almighty', role: 'Secret · Almighty', color: '#fff3b0',
+  blurb: 'The Almighty, awakened by a spoken name. Every strike is a one-shot judgment. He summons the elements at will, and his Smash reshapes him into a random fighter.',
+  stats: { weight: 100, walk: 3.0, run: 5.5, airSpeed: 4.0, airAccel: 0.3, traction: 0.4, gravity: 0.35, fall: 6.5, fastFall: 10, jump: 12.5, djump: 11.5, jumps: 3, w: 30, h: 96 },
+  rig: RIGS.god, fx: 'magic', maxCharge: 60, throws: defaultThrows(1.5),
+  specials: { n: ['Summon Power', 'Calls a random element: holy, fire, lightning, nature, shadow or ice.'], s: ['Summon Storm', 'Conjures a storm cloud that rains lightning bolts.'], u: ['Ascension', 'Rides a pillar of light skyward.'], d: ['Summon Guardian', 'Places a sentinel that zaps nearby foes.'] },
+  signature: 'One-shots every foe · summons powers · Smash morphs',
+  ai: { range: 120, zoner: false, grabby: 0.15, recovery: 'up', projSpecial: 'nspec' },
+  ratings: { power: 10, speed: 8, range: 8, weight: 5, air: 9 },
+  moves: {
+    ...buildNormals({ style: 'fist', pw: 1.0, kbm: 1.2, sp: 0.8, rg: 1.2, fx: 'magic', anim: 'god', trailCol: '#fff3b0',
+      over: {
+        fsmash: { ev: [{ at: 2, fn: (f, g) => morphRandom(f, g) }] },
+        usmash: { ev: [{ at: 2, fn: (f, g) => morphRandom(f, g) }] },
+        dsmash: { ev: [{ at: 2, fn: (f, g) => morphRandom(f, g) }] },
+      } }),
+    nspec: { name: 'Summon Power', startup: 12, active: 2, recovery: 16, pose: 'cast', hits: [], sfx: 'magic', ev: [{ at: 12, fn: (f, g) => summonPower(f, g) }] },
+    sspec: {
+      name: 'Summon Storm', startup: 14, active: 2, recovery: 20, pose: 'castUp', hits: [], sfx: 'thunder',
+      ev: [{ at: 14, fn: (f, g) => {
+        g.spawn(f, { kind: 'cloud', dx: 90, dy: -150, vx: 1.5, r: 46, scale: 1.4, life: 150, pierce: true, rehit: 20, dmg: 4, bkb: 4, ks: 0.4, ang: 70, fx: 'elec', col: '#9fe8ff', col2: '#5ef2ff', solidDie: false, reflectable: false,
+          tick: (p, gg) => { if (p.age % 22 === 0) { gg.spawnRaw(p.owner, { kind: 'kunai', x: p.x + rnd(-30, 30), y: p.y + 20, vx: 0, vy: 12, r: 7, life: 40, dmg: 6, bkb: 5, ks: 0.6, ang: 80, fx: 'elec', col: '#9fe8ff', col2: '#ffffff', grav: 0.1 }); gg.snd('thunder', 0.4); } if (p.age % 4 === 0) gg.burst(p.x + rnd(-30, 30), p.y, '#9fe8ff', 1, 1, 3, 14); } });
+        g.say('STORM!', 40); g.snd('thunder');
+      } }],
+    },
+    uspec: {
+      name: 'Ascension', startup: 8, active: 26, recovery: 18, pose: 'rise', helpless: false, airCtrl: 1.2, gravMul: 0.2,
+      hits: [H({ bone: 'body', ox: 0, oy: -40, r: 30, from: 8, to: 32, rehit: 6, dmg: 3, bkb: 4, ks: 0.2, ang: 84, fx: 'magic' })],
+      ev: [{ at: 8, fn: (f, g) => { f.vy = -13; f.grounded = false; g.ring(f.x, f.y - 20, '#fff3b0', 60); g.burst(f.x, f.y, '#fff3b0', 18, 6); g.snd('djump'); } }],
+      tick: (f, g, mf) => { if (mf > 8 && mf < 30) { f.vy = Math.min(f.vy, -10 + (mf - 8) * 0.18); if (mf % 3 === 0) g.burst(f.x, f.y + 4, '#fff3b0', 1, 2, 4, 26, true); } },
+    },
+    dspec: {
+      name: 'Summon Guardian', startup: 14, active: 2, recovery: 18, pose: 'decree', hits: [], sfx: 'magic',
+      ev: [{ at: 14, fn: (f, g) => {
+        g.spawn(f, { kind: 'orb', dx: 40, dy: -60, vx: 0, r: 16, life: 240, dmg: 7, bkb: 6, ks: 0.7, ang: 45, fx: 'magic', col: '#fff3b0', col2: '#ffffff', pierce: true, rehit: 30, solidDie: false, reflectable: false,
+          tick: (p, gg) => { const t = nearestFoe(p, p.owner, gg); if (t && p.age % 30 === 0) { const dx = t.x - p.x, dy = t.y - 40 - p.y, m = Math.hypot(dx, dy) || 1; gg.spawnRaw(p.owner, { kind: 'kunai', x: p.x, y: p.y, vx: dx / m * 11, vy: dy / m * 11, r: 7, life: 50, dmg: 6, bkb: 5, ks: 0.6, ang: 40, fx: 'magic', col: '#fff3b0', col2: '#ffd86a' }); gg.snd('proj', 0.5); } if (p.age % 5 === 0) gg.burst(p.x, p.y, '#fff3b0', 1, 1, 3, 14); } });
+        g.say('GUARDIAN!', 40); g.ring(f.x + f.facing * 40, f.y - 60, '#fff3b0', 50);
+      } }],
+    },
+  },
+};
+
+export const ROSTER: CharDef[] = [SOL, BRANNOC, ZEPHYRA, ORIN, GORRUM, THISTLE, JINX, DYNAMO, MORROW, CINDER, FROST, VEX, PIPER, TALON, TALOS, SERAPH, SKAR, RUNA, NERIDA, KAIRO, BOONE, VARGR, PIX, SHIRO, GOD];
 for (const c of ROSTER) c.moves.surge = makeSurge(c);
 export { foes };

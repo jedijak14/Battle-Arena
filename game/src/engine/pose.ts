@@ -43,6 +43,18 @@ export function approachPose(dst: Pose, src: Pose, k: number) {
 export type TrailBone = 'tip' | 'hand' | 'foot' | 'foot2' | 'none';
 export interface PoseTemplate { wind: PoseP; strike: PoseP; spin?: number; trail?: TrailBone; hold?: boolean }
 
+/** Per-fighter motion dynamics layered on top of a pose template. Two fighters can share a
+ * template yet move completely differently: a colossus coils deep and swings slow, a samurai
+ * holds still then snaps, a sprite hops, a gunner kicks back. This is what makes the roster
+ * read as 25 distinct fighters instead of one shared moveset. */
+export interface AnimDyn {
+  amp?: number;    // strike exaggeration (>1 overshoots the strike pose)
+  wind?: number;   // windup exaggeration (>1 coils deeper)
+  snap?: number;   // 0..1 — high = hold the windup then snap instantly; low = slow smooth build
+  recoil?: number; // rock-back after the strike
+  hop?: number;    // pixels of body lift during the active window (grounded only)
+}
+
 const T = (wind: PoseP, strike: PoseP, extra: Partial<PoseTemplate> = {}): PoseTemplate => ({ wind, strike, ...extra });
 
 export const TEMPLATES: Record<string, PoseTemplate> = {
@@ -131,6 +143,32 @@ export const TEMPLATES: Record<string, PoseTemplate> = {
     { aF: [1.9, 0.2], aB: [1.7, 0.3], lean: 0.15, lF: [0.5, 0.4], lB: [-0.6, 0.3] }, { trail: 'none' }),
   headbutt: T({ aF: [0.6, 1.2], aB: [-0.4, 1.0], lean: -0.3, head: -0.3 },
     { aF: [1.0, 0.8], aB: [-0.8, 0.8], lean: 0.7, head: 0.4, lF: [0.9, 0.5], lB: [-0.9, 0.3] }, { trail: 'none' }),
+  // ---- signature mechanics: big, readable body actions so no two fighters swing alike
+  haymaker: T({ aF: [-1.6, 1.4], aB: [0.8, 1.0], lean: -0.45, head: -0.2, lF: [0.3, 0.5], lB: [-0.8, 0.6], hipY: 4 },
+    { aF: [1.35, 0.15], aB: [-0.7, 1.2], lean: 0.6, head: 0.2, lF: [1.1, 0.5], lB: [-1.0, 0.3], hipY: 2 }, { trail: 'hand' }),
+  whip: T({ aF: [-1.2, 2.2], aB: [0.5, 1.2], lean: -0.3, lF: [0.4, 0.6], lB: [-0.6, 0.5] },
+    { aF: [2.1, 0.05], aB: [-0.6, 1.1], lean: 0.35, lF: [0.9, 0.4], lB: [-0.9, 0.3] }, { trail: 'tip' }),
+  shoulder: T({ aF: [-0.9, 1.0], aB: [-1.1, 0.9], lean: -0.2, lF: [0.6, 0.8], lB: [-0.7, 0.6] },
+    { aF: [-0.5, 0.8], aB: [-1.4, 0.6], lean: 0.85, head: 0.3, lF: [1.4, 0.6], lB: [-1.2, 0.3], hipY: 4 }, { trail: 'none' }),
+  helicopter: T({ aF: [0.9, 0.4], aB: [-0.9, 0.4], lF: [0.5, 0.8], lB: [-0.5, 0.8], lean: 0 },
+    { aF: [1.57, 0.0], aB: [-1.57, 0.0], lF: [0.9, 0.3], lB: [-0.9, 0.3], lean: 0 }, { spin: 2, trail: 'hand' }),
+  scissor: T({ lF: [0.9, 2.2], lB: [0.4, 2.0], aF: [0.9, 1.0], aB: [-0.9, 1.0], lean: -0.15 },
+    { lF: [2.5, 0.1], lB: [-0.6, 1.6], aF: [1.2, 0.7], aB: [-1.2, 0.7], lean: -0.3 }, { trail: 'foot' }),
+  fingerGun: T({ aF: [0.5, 1.9], aB: [-0.4, 1.6], lean: -0.1 },
+    { aF: [1.57, 0.0], aB: [-0.7, 2.2], lean: 0.15, lF: [0.5, 0.4], lB: [-0.6, 0.3] }, { trail: 'none' }),
+  crescent: T({ aF: [3.2, 0.5], aB: [2.6, 0.9], lean: -0.4, lF: [0.3, 0.5], lB: [-0.5, 0.5] },
+    { aF: [0.9, 0.05], aB: [0.4, 0.9], lean: 0.55, lF: [1.0, 0.6], lB: [-0.9, 0.4] }, { trail: 'tip' }),
+  talons: T({ aF: [2.5, 1.0], aB: [2.3, 1.0], lean: -0.3, lF: [0.4, 0.6], lB: [-0.5, 0.5] },
+    { aF: [0.8, 0.25], aB: [0.6, 0.3], lean: 0.5, lF: [1.0, 0.5], lB: [-0.9, 0.3] }, { trail: 'hand' }),
+  // ---- God: commanding, unhurried divine gestures
+  smite: T({ aF: [3.1, 0.1], aB: [0.4, 1.4], lean: -0.3, head: -0.3, lF: [0.3, 0.4], lB: [-0.3, 0.4] },
+    { aF: [1.2, 0.0], aB: [-0.3, 1.2], lean: 0.5, head: 0.2, lF: [0.9, 0.5], lB: [-0.8, 0.3] }, { trail: 'hand' }),
+  decree: T({ aF: [0.4, 1.8], aB: [-0.3, 1.5], lean: -0.1 },
+    { aF: [1.57, 0.0], aB: [-0.6, 1.8], lean: 0.2, lF: [0.6, 0.4], lB: [-0.6, 0.3] }, { trail: 'none' }),
+  judgment: T({ aF: [0.6, 1.2], aB: [-0.6, 1.2], lean: 0.1, lF: [0.5, 0.8], lB: [-0.5, 0.8] },
+    { aF: [2.7, 0.1], aB: [-2.7, 0.1], lean: -0.25, head: -0.2, lF: [0.4, 0.4], lB: [-0.4, 0.4] }, { trail: 'hand' }),
+  dismiss: T({ aF: [1.8, 1.2], aB: [0.3, 1.2], lean: -0.1 },
+    { aF: [0.3, 0.4], aB: [-0.5, 1.3], lean: 0.2, lF: [0.7, 0.4], lB: [-0.7, 0.3] }, { trail: 'none' }),
 };
 
 export interface Dims {
@@ -209,21 +247,28 @@ export function solveSkel(d: Dims, P: Pose, grounded: boolean, prop?: PropDef): 
   return sk;
 }
 
-export function attackPose(base: Pose, tpl: PoseTemplate, startup: number, active: number, recovery: number, mf: number): Pose {
-  const wind = fullPose(base, tpl.wind), strike = fullPose(base, tpl.strike);
+export function attackPose(base: Pose, tpl: PoseTemplate, startup: number, active: number, recovery: number, mf: number, dyn?: AnimDyn): Pose {
+  // Extrapolate the wind/strike away from the rest pose so each fighter coils and extends
+  // by its own amount (a colossus winds 1.5x deep, a fencer barely loads at all).
+  const wind = mixPose(base, fullPose(base, tpl.wind), dyn?.wind ?? 1);
+  const strike = mixPose(base, fullPose(base, tpl.strike), dyn?.amp ?? 1);
+  const snap = clamp(dyn?.snap ?? 0.5, 0, 1);
+  const hold = 0.45 + 0.2 * snap;   // fraction of startup spent coiling (default 0.55)
+  const exp = 3.2 - 2.4 * snap;     // strike ramp exponent (default 2 = quadratic)
   let out: Pose;
   let spinRot = 0;
   if (mf < startup) {
     const p = mf / Math.max(1, startup);
-    if (p < 0.55) out = mixPose(base, wind, easeOut(p / 0.55));
-    else { const e = (p - 0.55) / 0.45; out = mixPose(wind, strike, 0.75 * e * e); }
+    if (p < hold) out = mixPose(base, wind, easeOut(p / hold));
+    else { const e = (p - hold) / (1 - hold); out = mixPose(wind, strike, 0.75 * Math.pow(e, exp)); }
   } else if (mf < startup + active) {
     const q = (mf - startup) / Math.max(1, active);
-    out = mixPose(wind, strike, 0.75 + 0.25 * easeOut(Math.min(1, q * 2)));
+    out = mixPose(wind, strike, 0.75 + 0.25 * easeOut(Math.min(1, q * (1 + 2 * snap))));
     if (tpl.spin) spinRot = tpl.spin * TAU * clamp((mf - startup + 1) / active, 0, 1);
   } else {
     const r = clamp((mf - startup - active) / Math.max(1, recovery), 0, 1);
     out = mixPose(strike, base, easeInOut(clamp((r - 0.2) / 0.8, 0, 1)));
+    if (dyn?.recoil) out.lean -= dyn.recoil * 0.14 * Math.sin(Math.PI * clamp(r * 1.5, 0, 1));
   }
   out.rot = spinRot;
   return out;

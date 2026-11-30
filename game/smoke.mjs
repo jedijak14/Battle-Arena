@@ -250,7 +250,11 @@ for (let si = 0; si < STAGE_DEFS.length; si++) {
 // 9. roster integrity + new fighter simulation + announcer fallback
 console.log('▶ roster + new fighters + announcer');
 const { ROSTER } = await server.ssrLoadModule('/src/engine/characters.ts');
-assert(ROSTER.length === 24, 'roster has 24 fighters');
+const { PUBLIC_COUNT, GOD_INDEX, godUnlocked, unlockGod } = await server.ssrLoadModule('/src/engine/secret.ts');
+assert(ROSTER.length === 25, 'roster has 24 public fighters + secret God');
+assert(PUBLIC_COUNT === 24 && GOD_INDEX === 24 && ROSTER[24].id === 'god', 'God is the hidden 25th fighter at index 24');
+assert(!godUnlocked(), 'God starts locked');
+unlockGod(); assert(godUnlocked(), 'typing the code unlocks God');
 for (const c of ROSTER) {
   assert(!!c.moves.nspec && !!c.moves.sspec && !!c.moves.uspec && !!c.moves.dspec && !!c.moves.jab1 && !!c.moves.fsmash && !!c.rig, `${c.name} has full moveset + rig`);
 }
@@ -264,8 +268,10 @@ for (const c of ROSTER) {
   for (const c of ROSTER) {
     sigs.add(NK.map(k => c.moves[k].pose).join('|'));
     for (const k of NK) assert(!!TEMPLATES[c.moves[k].pose], `${c.name} ${k} pose "${c.moves[k].pose}" exists in template library`);
+    // every fighter's normals carry a per-personality motion dynamics layer
+    assert(!!c.moves.jab1.dyn && typeof c.moves.jab1.dyn.snap === 'number', `${c.name} normals carry animation dynamics`);
   }
-  assert(sigs.size >= 16, `roster spans ${sigs.size} distinct normal-animation signatures (need >=16)`);
+  assert(sigs.size >= 24, `roster spans ${sigs.size} distinct normal-animation signatures (need >=24)`);
   const footBones = new Set(['foot', 'foot2']);
   const armBones = new Set(['hand', 'handB', 'tip', 'mid', 'head', 'body']);
   assert(ROSTER[6].moves.fsmash.pose === 'roundhouse' && ROSTER[6].moves.fsmash.hits.every(h => footBones.has(h.bone)), 'Jinx roundhouse fsmash hits with the foot');
@@ -320,6 +326,78 @@ console.log('▶ training reset placement');
     });
     assert(ok, `stage ${si + 1} training reset → correct sides + spawn height`);
   }
+}
+
+// 9d. God: one-shot KOs, summon specials, and the Smash morph into a random fighter.
+console.log('▶ God: one-shot + summons + smash morph');
+{
+  const mkGod = (mode) => ({ ...mkCfg(0), mode, minutes: 3, slots: [
+    { kind: 'human', device: 'kb1', char: 24, level: 2, name: 'GOD' },
+    { kind: 'human', device: 'kb2', char: 4, level: 2, name: 'FOE' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P4' }] });
+  // One-shot: a single God hit must KO a full-health foe through shield/armor.
+  {
+    const g = new Game(mkGod('stock'), [() => emptyControls(), () => emptyControls()]);
+    g.countdown = 0;
+    const god = g.fighters[0], foe = g.fighters[1];
+    foe.percent = 0; foe.shield = 100; const beforeFalls = foe.falls, beforeStocks = foe.stocks;
+    g.hit(god, foe, { dmg: 2.4, bkb: 2.5, ks: 0.1, ang: 55, dir: 1, x: foe.x, y: foe.y - 40, kind: 'move' });
+    assert(foe.percent >= 999, 'God hit deals 999% (one-shot) even into a shield');
+    for (let fr = 0; fr < 240 && foe.falls === beforeFalls; fr++) g.step();
+    assert(foe.falls > beforeFalls && foe.stocks < beforeStocks, 'God one-shots: a single hit takes a stock');
+  }
+  // Summon specials + smash morph: fire all four specials and all three smashes, render throughout.
+  {
+    let g;
+    const ctl = () => {
+      const t = g.time, c = { ...emptyControls() }, phase = Math.floor(t / 70) % 7;
+      if (phase === 0) c.special = t % 70 < 3;                       // summon power
+      else if (phase === 1) { c.special = t % 70 < 3; c.x = 1; }     // summon storm
+      else if (phase === 2) { c.special = t % 70 < 3; c.y = -1; }    // ascension
+      else if (phase === 3) { c.special = t % 70 < 3; c.y = 1; }     // guardian
+      else if (phase === 4) { c.smash = t % 70 < 3; c.x = 1; }       // fsmash → morph
+      else if (phase === 5) { c.smash = t % 70 < 3; c.y = -1; }      // usmash → morph
+      else { c.smash = t % 70 < 3; c.y = 1; }                        // dsmash → morph
+      return c;
+    };
+    g = new Game(mkGod('time'), [ctl, () => emptyControls()]);
+    g.countdown = 0;
+    let sawMorph = false, sawRevert = false, sawSummon = false;
+    for (let fr = 0; fr < 1000; fr++) {
+      g.slowT = 0; // God's constant one-shot KOs would otherwise stall the clock in slow-mo
+      g.step();
+      const god = g.fighters[0];
+      if (god.baseChar && god.morphT > 0) sawMorph = true;
+      if (sawMorph && !god.baseChar && god.char.id === 'god') sawRevert = true;
+      if (g.projs.length > 0) sawSummon = true;
+      if (fr % 3 === 0) renderGame(nctx, g, 800, 600, 1, 0);
+    }
+    renderGame(nctx, g, 800, 600, 1, 0);
+    assert(sawSummon, 'God summons projectiles (powers / storm / guardian)');
+    assert(sawMorph, 'God Smash morphs into another fighter');
+    assert(sawRevert, 'God reverts to divine form after the morph');
+    assert(g.fighters[0].isGod, 'God keeps the one-shot passive even while morphed');
+  }
+}
+
+// 9e. D-pad no longer moves the fighter (analog stick only); menus still use it via navEvents.
+console.log('▶ D-pad does not move the fighter');
+{
+  const { input } = await server.ssrLoadModule('/src/engine/input.ts');
+  const btn = (pressed) => ({ pressed, value: pressed ? 1 : 0, touched: pressed });
+  const mkPad = (overrides = {}) => ({ connected: true, index: 0, id: 'Xbox Controller', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => btn(false)), ...overrides });
+  const setPads = (fn) => Object.defineProperty(navigator, 'getGamepads', { value: fn, configurable: true, writable: true });
+  setPads(() => { const p = mkPad(); p.buttons[15] = btn(true); return [p]; }); // D-pad right
+  let c = input.getControls('pad0');
+  assert(c.x === 0 && c.y === 0, 'D-pad right does NOT move the fighter');
+  setPads(() => { const p = mkPad(); p.buttons[13] = btn(true); return [p]; }); // D-pad down
+  c = input.getControls('pad0');
+  assert(c.x === 0 && c.y === 0, 'D-pad down does NOT move the fighter');
+  setPads(() => [mkPad({ axes: [1, 0, 0, 0] })]); // analog stick right
+  c = input.getControls('pad0');
+  assert(c.x > 0.5, 'analog stick right DOES move the fighter');
+  setPads(() => []);
 }
 
 const { announcer } = await server.ssrLoadModule('/src/engine/announcer.ts');

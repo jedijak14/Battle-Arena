@@ -3,6 +3,7 @@ import { Backdrop } from './Backdrop';
 import { GameLogo } from './GameLogo';
 import { CharCanvas } from './CanvasViews';
 import { ROSTER } from '../engine/characters';
+import { PUBLIC_COUNT, godUnlocked } from '../engine/secret';
 import { audio } from '../engine/audio';
 import { announcer } from '../engine/announcer';
 import { SwordsIcon, TimerIcon, TargetIcon, GearIcon, QuestionIcon, FilmIcon, ChevronRightIcon, XIcon, KeyboardIcon, GamepadIcon, TouchIcon, BoltIcon, GlobeIcon, SunIcon } from './Icons';
@@ -17,10 +18,11 @@ const SHOW_MOVES = ['fsmash', 'uspec', 'sspec', 'dspec'];
 export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventure }: Props) {
   const [phase, setPhase] = useState<'splash' | 'menu'>('splash');
   const [help, setHelp] = useState(false);
-  const [showcase, setShowcase] = useState(() => Math.floor(Math.random() * ROSTER.length));
+  const count = godUnlocked() ? ROSTER.length : PUBLIC_COUNT; // never spoil the secret fighter
+  const [showcase, setShowcase] = useState(() => Math.floor(Math.random() * count));
   const firstItem = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => { const t = setInterval(() => setShowcase((s) => (s + 1) % ROSTER.length), 4000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setShowcase((s) => (s + 1) % count), 4000); return () => clearInterval(t); }, [count]);
 
   const press = () => {
     audio.init(); audio.sfx('go'); audio.startMusic(4); announcer.say('title', 0, true);
@@ -168,7 +170,7 @@ function HowTo({ onClose }: { onClose: () => void }) {
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-amber-300">Goal</h3><p className="text-indigo-100/90">Damage % raises knockback. Launch opponents past any blast zone (top, bottom, left, right) to take a stock. Last fighter standing – or most KOs in Time Battle – wins.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Keyboard P1</h3><p className="text-indigo-100/90"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Space</kbd> jump · <kbd>J</kbd> attack · <kbd>K</kbd> special · <kbd>L</kbd> shield · <kbd>H</kbd> grab · <kbd>U</kbd> smash modifier · <kbd>F</kbd><kbd>G</kbd><kbd>T</kbd><kbd>V</kbd> c-stick smash/aerials</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Keyboard P2</h3><p className="text-indigo-100/90">Arrows move · <kbd>,</kbd> jump · <kbd>.</kbd> attack · <kbd>/</kbd> special · <kbd>;</kbd> shield · <kbd>'</kbd> grab · <kbd>P</kbd> smash · numpad 8/4/5/6 c-stick. (All rebindable in Settings.)</p></div>
-          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Gamepad</h3><p className="text-indigo-100/90">Press <kbd>Start</kbd> on the character screen to join. Left stick/D-pad move · flick the stick for run & smash · right stick = c-stick · A/Cross attack · B/Circle special · X/Square jump · R1 shield · R2 grab · Y/Triangle smash. Layout presets for Xbox, PlayStation & Switch Pro in Settings.</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Gamepad</h3><p className="text-indigo-100/90">Press <kbd>Start</kbd> on the character screen to join. <b>Left stick</b> moves (the D-pad is for menus only) · flick the stick for run & smash · right stick = c-stick · A/Cross attack · B/Circle special · X/Square jump · R1 shield · R2 grab · Y/Triangle smash. Layout presets for Xbox, PlayStation & Switch Pro in Settings.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Touch</h3><p className="text-indigo-100/90">Floating analog stick on the left, Attack / Special / Jump / Shield / Grab / Smash on the right. Flick the stick fast for smash attacks, or hold the Smash button.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-emerald-300">Online</h3><p className="text-indigo-100/90">Create a room and share the 5-character code, or find open rooms via <b>Network search</b>. Both players pick fighters live on the select screen; the host chooses stage & rules. Matches run peer-to-peer. The host's pause freezes both players; rematch instantly from the results screen.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Tech</h3><p className="text-indigo-100/90">Tap shield just before a hit to <b>parry</b>. Press shield + direction to roll / spot-dodge. Press shield in the air to air-dodge. Hold attack on smashes to charge. Press shield just before landing while tumbling to <b>tech</b>. Grab ledges, drop through soft platforms with down, fast-fall with down.</p></div>
@@ -176,6 +178,7 @@ function HowTo({ onClose }: { onClose: () => void }) {
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-fuchsia-300">Costumes & Sudden Death</h3><p className="text-indigo-100/90">Pick one of <b>6 alternate colors</b> per fighter on the select screen (synced online). If a match ends in a tie, it goes to <b>Sudden Death</b>: everyone at 300% with one stock — first KO wins.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-emerald-300">Battlefield Items</h3><p className="text-indigo-100/90">Pickups drop onto the stage during Stock &amp; Time matches (toggle them in Stage &amp; Rules). Walk over one to grab it: <b>❤ Heart</b> heals 30%, <b>⚡ Surge Cell</b> adds +50 surge, <b>» Speed Boot</b> boosts your speed, and <b>★ Star</b> makes you briefly invincible. The CPU grabs them too!</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-amber-300">☀ Valley of Light</h3><p className="text-indigo-100/90">A solo adventure! A shadow has dimmed the valley's <b>13 beacons</b>. Pick your hero, travel the map, and win a battle at each beacon to relight it — the whole valley brightens as you go. Guardians grow tougher toward the <b>Umbral Heart</b>, the final boss. Progress saves automatically, so you can leave and come back anytime. Losing just means try again — the valley believes in you!</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-yellow-200">✦ A Whispered Name</h3><p className="text-indigo-100/90">They say the Almighty sleeps beyond the roster. Speak His three-letter name on any menu — <b>G·O·D</b> — and He may answer. He one-shots every foe, summons the elements, and His Smash reshapes Him into a random fighter. Not for the faint of heart.</p></div>
         </div>
       </div>
     </div>

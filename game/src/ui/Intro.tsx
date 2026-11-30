@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react';
 import { Fighter } from '../engine/fighter';
 import { ROSTER } from '../engine/characters';
+import { PUBLIC_COUNT } from '../engine/secret';
 import { paintFighter } from '../engine/render';
 import { audio } from '../engine/audio';
 import { input } from '../engine/input';
@@ -24,7 +25,7 @@ const CUT_LEN = 70, CUT_START = 60;
 const LINE_START = CUT_START + CUTS.length * CUT_LEN;      // 480
 const CLASH_START = LINE_START + 140;                       // 620
 const LOGO_START = CLASH_START + 80;                        // 700
-const MID = (ROSTER.length - 1) / 2;                        // 8.5 for 18 fighters
+const MID = (PUBLIC_COUNT - 1) / 2;                         // public roster only — the secret fighter stays hidden
 const CLASH_A = 0, CLASH_B = 16;                            // Sol vs Skar — contrasting silhouettes
 
 const SFX_AT: [number, string, number][] = [
@@ -224,7 +225,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         c.fillStyle = '#0c0920'; c.fillRect(0, gy, W, H - gy);
         c.fillStyle = '#ffc93a'; c.globalAlpha = 0.5; c.fillRect(0, gy, W, 3); c.globalAlpha = 1;
         const s = H * 0.0032;
-        for (let i = 0; i < ROSTER.length; i++) {
+        for (let i = 0; i < PUBLIC_COUNT; i++) {
           const x = W / 2 + (i - MID) * spacing - camX;
           if (x < -120 || x > W + 120) continue;
           const lit = x < W / 2 + (pan + 1) * W * 0.5 - W * 0.5 + 40;

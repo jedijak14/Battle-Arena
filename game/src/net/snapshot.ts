@@ -4,6 +4,7 @@ import type { Game, Particle } from '../engine/game';
 import type { Fighter } from '../engine/fighter';
 import type { Item, Projectile } from '../engine/types';
 import type { Pose, Skel } from '../engine/pose';
+import { ROSTER } from '../engine/characters';
 
 type V2 = { x: number; y: number };
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -29,6 +30,7 @@ function snapFighter(f: Fighter) {
     sh: r2(f.shield), pa: f.parryT, iv: f.invuln, hs: f.hitstop, fl: f.flash, ht: f.hideT,
     ar: f.armorT, bt: f.buffT, rt: f.reflectT, ct: f.comboT, ch: f.charge, ga: f.gauge, gt: f.gaugeT, sg: f.surge, spd: f.speedT, star: f.starT,
     sx: r2(f.sx), sy: r2(f.sy), gr: f.grounded, al: f.alive, bl: f.blinkT, dm: r2(f.dmgMul), hl: f.helpless,
+    ci: ROSTER.indexOf(f.char), bc: f.baseChar ? ROSTER.indexOf(f.baseChar) : -1, mt: f.morphT, // God's Smash morph
     po: pose(f.pose), skel: sk(f.skel), tc: f.trailCol,
     tr: f.trail.slice(-10).map((p) => [r2(p.bx), r2(p.by), r2(p.tx), r2(p.ty), p.age]),
   };
@@ -72,6 +74,9 @@ export function applySnap(g: Game, s: Snap, smooth = 0.55) {
     f.x += (d.x - f.x) * smooth; f.y += (d.y - f.y) * smooth;
     if (Math.abs(d.x - f.x) > 220 || Math.abs(d.y - f.y) > 220) { f.x = d.x; f.y = d.y; } // teleport / respawn: snap
     f.vx = d.vx; f.vy = d.vy; f.facing = d.fa as 1 | -1; f.state = d.st as Fighter['state']; f.sf = d.sf; f.t = d.t;
+    // God's Smash morph: follow the host's current form so the guest draws the right rig + moves.
+    if (d.ci !== undefined && ROSTER[d.ci]) f.char = ROSTER[d.ci];
+    f.baseChar = d.bc !== undefined && d.bc >= 0 ? ROSTER[d.bc] ?? null : null; f.morphT = d.mt ?? 0;
     f.moveKey = d.mv; f.move = d.mv ? f.char.moves[d.mv] ?? null : null; f.mf = d.mf;
     f.percent = d.pc; f.stocks = d.sk; f.kos = d.ko; f.falls = d.fa2; f.dmgDealt = d.dd;
     f.shield = d.sh; f.parryT = d.pa; f.invuln = d.iv; f.hitstop = d.hs; f.flash = d.fl; f.hideT = d.ht;

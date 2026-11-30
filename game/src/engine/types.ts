@@ -2,6 +2,7 @@
 import type { Fighter } from './fighter';
 import type { Game } from './game';
 import type { RigDef } from './rigs';
+import type { AnimDyn } from './pose';
 
 export interface Controls {
   x: number; y: number; cx: number; cy: number;
@@ -47,6 +48,7 @@ export interface Move {
   autoThrow?: { after: number; dmg: number; bkb: number; ks: number; ang: number };
   sfx?: string; trailCol?: string;
   smash?: boolean; aerial?: boolean;
+  dyn?: AnimDyn; // per-fighter motion dynamics (windup depth, snap, hop, recoil)
 }
 
 export interface Projectile {

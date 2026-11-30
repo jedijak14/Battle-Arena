@@ -15,6 +15,7 @@ import { audio } from './engine/audio';
 import { getSettings, subscribeSettings } from './engine/settings';
 import { NODES, getSave, recordResult, type AdventureNode } from './engine/adventure';
 import { ROSTER } from './engine/characters';
+import { attachGodCode } from './engine/secret';
 import { localDevice, online, useOnline } from './net/online';
 import type { FighterResult, MatchConfig, PlayerSlot } from './engine/types';
 
@@ -55,6 +56,16 @@ export default function App() {
   const inNetMatch = ol.phase === 'match' || ol.phase === 'vs';
   useMenuNav(screen !== 'match' && screen !== 'intro' && !inNetMatch);
   useEffect(() => { input.attach(); }, []);
+
+  // Secret code: typing GOD on any menu awakens the Almighty (not during a match, so
+  // normal play keys can't accidentally trigger it).
+  const [godToast, setGodToast] = useState(false);
+  const inMatch = screen === 'match' || inNetMatch;
+  useEffect(() => {
+    if (inMatch) return;
+    return attachGodCode(() => { audio.init(); audio.sfx('go'); setGodToast(true); });
+  }, [inMatch]);
+  useEffect(() => { if (!godToast) return; const t = setTimeout(() => setGodToast(false), 3400); return () => clearTimeout(t); }, [godToast]);
   useEffect(() => {
     if (ol.active) {
       if (ol.phase === 'select' || ol.phase === 'stage' || ol.phase === 'results' || ol.phase === 'waiting') audio.startMusic(5);
@@ -99,6 +110,7 @@ export default function App() {
   if (ol.active) {
     return (
       <div className={rootCls}>
+        {godToast && <GodToast />}
         {ol.phase === 'waiting' && <OnlineScreen onBack={() => setScreen('title')} />}
         {ol.phase === 'select' && (
           <CharSelect
@@ -126,6 +138,7 @@ export default function App() {
   // ---------------------------------------------------------------- local tree
   return (
     <div className={rootCls}>
+      {godToast && <GodToast />}
       {screen === 'intro' && <Intro onDone={() => setScreen('title')} />}
       {screen === 'title' && <TitleScreen onStart={start} onSettings={() => setScreen('settings')} onIntro={() => setScreen('intro')} onOnline={() => setScreen('online')} onAdventure={() => setScreen('adventure')} />}
       {screen === 'online' && <OnlineScreen onBack={() => setScreen('title')} />}
@@ -145,6 +158,19 @@ export default function App() {
         onRematch={() => { setMatchKey((k) => k + 1); setScreen('match'); }}
         onSelect={() => setScreen(advNode ? 'adventure' : 'select')}
         onMenu={() => setScreen(advNode ? 'adventure' : 'title')} />}
+    </div>
+  );
+}
+
+/** Golden banner shown the moment the secret code GOD is typed. */
+function GodToast() {
+  return (
+    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
+      <div className="anim-slam rounded-2xl border-4 border-amber-300 px-10 py-6 text-center"
+        style={{ background: 'linear-gradient(180deg, rgba(255,250,230,.97), rgba(255,214,110,.97))', boxShadow: '0 0 70px rgba(255,220,120,.85)' }}>
+        <div className="font-display text-4xl italic text-amber-900" style={{ textShadow: '0 1px 0 #fff' }}>GOD HAS AWAKENED</div>
+        <div className="mt-1 font-ui text-sm font-bold uppercase tracking-[0.3em] text-amber-800">The Almighty joins the roster</div>
+      </div>
     </div>
   );
 }

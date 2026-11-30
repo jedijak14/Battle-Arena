@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Backdrop } from './Backdrop';
 import { CharCanvas, Portrait } from './CanvasViews';
 import { ROSTER } from '../engine/characters';
+import { PUBLIC_COUNT, godUnlocked, subscribeGod } from '../engine/secret';
 import { input } from '../engine/input';
 import { audio } from '../engine/audio';
 import { announcer } from '../engine/announcer';
@@ -35,6 +36,10 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
   const [pads, setPads] = useState(() => input.pads());
   const [toast, setToast] = useState('');
   const [picked, setPicked] = useState(false);
+  // God is hidden until the secret code is typed; reveal the tile live once unlocked.
+  const [godOn, setGodOn] = useState(godUnlocked());
+  useEffect(() => subscribeGod(() => setGodOn(true)), []);
+  const roster = godOn ? ROSTER : ROSTER.slice(0, PUBLIC_COUNT);
 
   // online: characters come from the session; devices still live in slots
   const eff: PlayerSlot[] = online
@@ -104,7 +109,7 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
     setSlots(next);
     for (let k = 1; k < visible; k++) { const n = (active + k) % visible; if (next[n].kind !== 'off' && n > active) { setActive(n); break; } }
   };
-  const random = () => pick(Math.floor(Math.random() * ROSTER.length));
+  const random = () => pick(Math.floor(Math.random() * roster.length));
   const setCostume = (i: number) => {
     audio.sfx('select');
     if (online) { online.onPick(eff[0].char, i); return; }
@@ -134,7 +139,7 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
           {/* ---- portrait mosaic (SSBU style) ---- */}
           <div className="scroll-y min-h-0 flex-1 pr-1">
             <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(86px, 1fr))' }}>
-              {ROSTER.map((c, i) => {
+              {roster.map((c, i) => {
                 const cursors = eff.map((s, j) => ({ s, j })).filter((o) => o.j < visible && o.s.kind !== 'off' && o.s.char === i);
                 const hovered = hover === i;
                 const mine = cursors.some((u) => u.j === active);

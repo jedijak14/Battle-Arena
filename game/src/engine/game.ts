@@ -201,12 +201,16 @@ export class Game {
   /** Apply a hit. Returns true if it connected. */
   hit(att: Fighter | null, v: Fighter, s: HitSpec): boolean {
     if (this.over) return false; // freeze all damage after GAME! so stats / the winner can't change
-    if (!s.force && !v.hittable()) return false;
-    if (v.isCountering() && !s.force) {
+    // God smites through shields, counters, armor and invulnerability — every hit is a one-shot KO.
+    const god = !!att && att.isGod && att !== v && v.alive && v.state !== 'dead' && v.state !== 'respawn' && v.state !== 'win';
+    const force = s.force || god;
+    if (god) s = { ...s, bkb: Math.max(s.bkb, 13), ks: Math.max(s.ks, 1.5), stop: 6 };
+    if (!force && !v.hittable()) return false;
+    if (v.isCountering() && !force) {
       v.triggerCounter(this, att); v.hitstop = 10; if (att) att.hitstop = 14;
       this.ring(s.x, s.y, '#ffffff', 70, 14); this.star(s.x, s.y, '#fff', 40); this.snd('parry'); this.shake(3); return true;
     }
-    if (v.state === 'shield' && !s.force) {
+    if (v.state === 'shield' && !force) {
       if (v.parryT > 0) {
         v.hitstop = 10; if (att) att.hitstop = 28; v.invuln = 8; this.ring(v.x, v.y - v.h * 0.45, '#ffffff', 80, 18); this.star(v.x, v.y - v.h * 0.45, '#9fe8ff', 56);
         this.snd('parry'); this.say('PARRY!', 24); this.flash('#9fe8ff', 0.15); return true;
@@ -219,7 +223,7 @@ export class Game {
       return true;
     }
     const armor = v.armorThreshold();
-    const raw = s.dmg;
+    const raw = god ? 999 : s.dmg;
     v.percent += raw; v.flash = 4; v.lastHitBy = att ? att.idx : -1; v.lastHitT = this.time;
     v.surge = Math.min(100, v.surge + raw * 0.45); // taking damage builds the super (comeback)
     if (att) { att.dmgDealt += raw; att.surge = Math.min(100, att.surge + raw * 0.9); if (s.heal) att.percent = Math.max(0, att.percent - raw * s.heal); }
@@ -246,6 +250,10 @@ export class Game {
     }
     if (v.grounded && Math.sin(ang) < 0.1 && speed > 4) speed *= 1.05;
     v.launch(ang, speed, stun);
+    if (god) { // divine judgment — white flash, golden shockwave, "SMITTEN!"
+      this.flash('#fffbe0', 0.28); this.ring(v.x, v.y - 40, '#fff3b0', 140, 22); this.star(v.x, v.y - 40, '#ffffff', 64);
+      this.burst(v.x, v.y - 40, '#fff3b0', 24, 9, 6, 30); this.say('SMITTEN!', 36); this.shake(11); this.zoomPunch = 0.09;
+    }
     // juice
     const heavy = speed > 15, mid = speed > 9;
     const base = s.rehit ? 2 : clamp(Math.floor(raw / 3) + 4, 4, 18) + (s.stop ?? 0);

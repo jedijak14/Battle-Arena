@@ -1,6 +1,7 @@
 // Move construction helpers. Normals are generated from a per-character "kit" so that each fighter
 // gets a full moveset (jabs, tilts, smashes, aerials, grab) with its own speed, power, reach and animation style.
 import type { Bone, FxKind, Hitbox, Move, Throws } from './types';
+import type { AnimDyn } from './pose';
 
 export const H = (o: Partial<Hitbox> & { from: number; to: number }): Hitbox => ({
   bone: 'tip', ox: 0, oy: 0, r: 14, dmg: 5, bkb: 4, ks: 0.4, ang: 45, ...o,
@@ -20,33 +21,67 @@ export interface Kit {
 
 // Per-fighter animation personalities. Each maps a normal to a pose template so that
 // fighters with the same weapon still move differently (a knight overheads, a ninja
-// thrusts, a mantis spin-slashes, a colossus pounds…). Combined with the expanded
-// template library this is what makes every roster member feel unique in motion.
+// thrusts, a mantis spin-slashes, a colossus pounds…). Every roster member now has a
+// unique combination of strikes, and ANIM_DYN below layers a distinct motion feel on top
+// (windup depth, snap timing, hop, recoil) so even shared templates read differently.
 const ANIM: Record<string, Record<string, string>> = {
-  brawler: { jab1: 'hook', jab2: 'punch2', jab3: 'uppercut', ftilt: 'hook', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'overhead', usmash: 'uppercut', dsmash: 'pound', dashAtk: 'lunge', fair: 'hook', uair: 'uppercut', dair: 'stomp', nair: 'spin' },
-  knight: { jab1: 'swingLow', jab2: 'swingHigh', jab3: 'rush', ftilt: 'thrust', fsmash: 'overhead', usmash: 'upSwing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'swingHigh', nair: 'spinSlash' },
-  ninja: { jab1: 'claw', jab2: 'backhand', jab3: 'flip', ftilt: 'thrust', dtilt: 'sweepKick', fsmash: 'spinSlash', dashAtk: 'lunge', fair: 'thrust', uair: 'flip', dair: 'diveKick', nair: 'spinSlash' },
-  mage: { jab1: 'cast', jab2: 'castWave', jab3: 'thrust', ftilt: 'thrust', utilt: 'castUp', fsmash: 'castWave', usmash: 'castUp', fair: 'cast', uair: 'castUp', nair: 'twirl' },
-  golem: { jab1: 'pound', jab2: 'hook', jab3: 'slam', ftilt: 'pound', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'slam', usmash: 'pound', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'pound', uair: 'uppercut', dair: 'stomp', nair: 'spin' },
-  wild: { jab1: 'claw', jab2: 'backhand', jab3: 'lunge', ftilt: 'claw', dtilt: 'sweepKick', fsmash: 'swingHigh', dashAtk: 'lunge', fair: 'claw', dair: 'diveKick', nair: 'spin' },
-  feral: { jab1: 'claw', jab2: 'claw', jab3: 'flip', ftilt: 'hook', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'roundhouse', usmash: 'uppercut', fair: 'claw', uair: 'flip', dair: 'diveKick', nair: 'flip' },
-  mech: { jab1: 'punch', jab2: 'punch2', jab3: 'pound', ftilt: 'thrust', utilt: 'uppercut', fsmash: 'pound', usmash: 'uppercut', fair: 'thrust', uair: 'uppercut', nair: 'spin' },
-  hex: { jab1: 'cast', jab2: 'castWave', jab3: 'twirl', ftilt: 'cast', utilt: 'castUp', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', fair: 'cast', uair: 'castUp', nair: 'twirl' },
-  striker: { jab1: 'hook', jab2: 'punch2', jab3: 'roundhouse', ftilt: 'kickF', utilt: 'kickU', dtilt: 'sweepKick', fsmash: 'roundhouse', usmash: 'kickU', fair: 'kickF', uair: 'kickU', dair: 'diveKick', nair: 'spin' },
-  lancer: { jab1: 'thrust', jab2: 'thrust', jab3: 'lunge', ftilt: 'thrust', fsmash: 'lunge', dashAtk: 'lunge', fair: 'thrust', nair: 'spinSlash' },
-  witch: { jab1: 'cast', jab2: 'backhand', jab3: 'twirl', ftilt: 'cast', utilt: 'castUp', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', fair: 'cast', uair: 'castUp', nair: 'twirl' },
-  bard: { jab1: 'swingLow', jab2: 'swingHigh', jab3: 'twirl', ftilt: 'thrust', fsmash: 'swingHigh', fair: 'swingHigh', nair: 'twirl' },
-  raptor: { jab1: 'claw', jab2: 'backhand', jab3: 'diveKick', ftilt: 'wing', utilt: 'wing', dtilt: 'sweepKick', fsmash: 'wing', usmash: 'wing', fair: 'wing', uair: 'wing', dair: 'diveKick', nair: 'spin' },
-  colossus: { jab1: 'punch', jab2: 'pound', jab3: 'overhead', ftilt: 'hook', utilt: 'uppercut', dtilt: 'sweep', fsmash: 'overhead', usmash: 'uppercut', dsmash: 'pound', dashAtk: 'rush', fair: 'hook', uair: 'uppercut', dair: 'stomp', nair: 'spin' },
-  seraph: { jab1: 'thrust', jab2: 'wing', jab3: 'rise', ftilt: 'thrust', utilt: 'wing', fsmash: 'thrust', usmash: 'wing', fair: 'thrust', uair: 'wing', dair: 'diveKick', nair: 'spinSlash' },
-  mantis: { jab1: 'claw', jab2: 'backhand', jab3: 'spinSlash', ftilt: 'claw', dtilt: 'sweepKick', fsmash: 'spinSlash', dashAtk: 'lunge', fair: 'claw', uair: 'flip', dair: 'diveKick', nair: 'spinSlash' },
-  runes: { jab1: 'cast', jab2: 'castWave', jab3: 'thrust', ftilt: 'thrust', utilt: 'castUp', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', fair: 'cast', uair: 'castUp', nair: 'twirl' },
-  duelist: { jab1: 'thrust', jab2: 'thrust', jab3: 'lunge', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'lunge', usmash: 'upSwing', dsmash: 'spinLow', nair: 'spinSlash', fair: 'thrust', uair: 'upSwing', dair: 'stomp' },
-  monk: { jab1: 'doublePalm', jab2: 'elbow', jab3: 'knee', ftilt: 'doublePalm', utilt: 'uppercut', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'doublePalm', usmash: 'uppercut', dsmash: 'spinLow', nair: 'spin', fair: 'doublePalm', uair: 'uppercut', dair: 'stomp' },
-  gunner: { jab1: 'thrust', jab2: 'punch', jab3: 'pound', ftilt: 'thrust', utilt: 'uppercut', dtilt: 'sweep', dashAtk: 'rush', fsmash: 'pound', usmash: 'castUp', dsmash: 'pound', nair: 'spin', fair: 'thrust', uair: 'uppercut', dair: 'stomp' },
-  wolf: { jab1: 'claw', jab2: 'claw', jab3: 'headbutt', ftilt: 'claw', utilt: 'uppercut', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'swingHigh', usmash: 'uppercut', dsmash: 'spinLow', nair: 'spin', fair: 'claw', uair: 'flip', dair: 'diveKick' },
-  sprite: { jab1: 'cast', jab2: 'castWave', jab3: 'twirl', ftilt: 'cast', utilt: 'castUp', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', nair: 'twirl', fair: 'cast', uair: 'castUp', dair: 'diveKick' },
-  samurai: { jab1: 'swingLow', jab2: 'swingHigh', jab3: 'spinSlash', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweepKick', dashAtk: 'lunge', fsmash: 'spinSlash', usmash: 'upSwing', dsmash: 'spinLow', nair: 'spinSlash', fair: 'swingHigh', uair: 'upSwing', dair: 'stomp' },
+  brawler: { jab1: 'hook', jab2: 'punch2', jab3: 'haymaker', ftilt: 'hook', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'overhead', usmash: 'uppercut', dsmash: 'pound', dashAtk: 'shoulder', fair: 'haymaker', uair: 'uppercut', dair: 'stomp', nair: 'spin' },
+  knight: { jab1: 'swingLow', jab2: 'swingHigh', jab3: 'rush', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweep', fsmash: 'overhead', usmash: 'upSwing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'swingHigh', uair: 'upSwing', dair: 'stomp', nair: 'spinSlash' },
+  ninja: { jab1: 'claw', jab2: 'backhand', jab3: 'flip', ftilt: 'thrust', utilt: 'kickU', dtilt: 'sweepKick', fsmash: 'spinSlash', usmash: 'kickU', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'thrust', uair: 'flip', dair: 'diveKick', nair: 'spinSlash' },
+  mage: { jab1: 'cast', jab2: 'castWave', jab3: 'fingerGun', ftilt: 'cast', utilt: 'castUp', dtilt: 'sweep', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'cast', uair: 'castUp', dair: 'stomp', nair: 'twirl' },
+  golem: { jab1: 'pound', jab2: 'hook', jab3: 'slam', ftilt: 'pound', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'slam', usmash: 'pound', dsmash: 'spinLow', dashAtk: 'shoulder', fair: 'pound', uair: 'uppercut', dair: 'stomp', nair: 'spin' },
+  wild: { jab1: 'claw', jab2: 'backhand', jab3: 'whip', ftilt: 'claw', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'whip', usmash: 'uppercut', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'claw', uair: 'flip', dair: 'diveKick', nair: 'spin' },
+  feral: { jab1: 'claw', jab2: 'claw', jab3: 'flip', ftilt: 'hook', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'roundhouse', usmash: 'uppercut', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'claw', uair: 'flip', dair: 'diveKick', nair: 'flip' },
+  mech: { jab1: 'punch', jab2: 'punch2', jab3: 'pound', ftilt: 'thrust', utilt: 'uppercut', dtilt: 'sweep', fsmash: 'pound', usmash: 'uppercut', dsmash: 'spinLow', dashAtk: 'shoulder', fair: 'thrust', uair: 'uppercut', dair: 'stomp', nair: 'helicopter' },
+  hex: { jab1: 'cast', jab2: 'backhand', jab3: 'twirl', ftilt: 'cast', utilt: 'castUp', dtilt: 'sweep', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'cast', uair: 'castUp', dair: 'diveKick', nair: 'twirl' },
+  striker: { jab1: 'hook', jab2: 'punch2', jab3: 'roundhouse', ftilt: 'kickF', utilt: 'kickU', dtilt: 'sweepKick', fsmash: 'roundhouse', usmash: 'kickU', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'kickF', uair: 'kickU', dair: 'diveKick', nair: 'spin' },
+  lancer: { jab1: 'thrust', jab2: 'thrust', jab3: 'lunge', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweepKick', fsmash: 'lunge', usmash: 'upSwing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'thrust', uair: 'upSwing', dair: 'stomp', nair: 'spinSlash' },
+  witch: { jab1: 'fingerGun', jab2: 'cast', jab3: 'whip', ftilt: 'cast', utilt: 'castUp', dtilt: 'sweep', fsmash: 'whip', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'fingerGun', uair: 'castUp', dair: 'diveKick', nair: 'twirl' },
+  bard: { jab1: 'swingLow', jab2: 'swingHigh', jab3: 'twirl', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweepKick', fsmash: 'swingHigh', usmash: 'upSwing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'swingHigh', uair: 'upSwing', dair: 'stomp', nair: 'twirl' },
+  raptor: { jab1: 'claw', jab2: 'backhand', jab3: 'diveKick', ftilt: 'wing', utilt: 'wing', dtilt: 'sweepKick', fsmash: 'wing', usmash: 'wing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'wing', uair: 'wing', dair: 'diveKick', nair: 'helicopter' },
+  colossus: { jab1: 'punch', jab2: 'pound', jab3: 'overhead', ftilt: 'hook', utilt: 'uppercut', dtilt: 'sweep', fsmash: 'overhead', usmash: 'uppercut', dsmash: 'pound', dashAtk: 'shoulder', fair: 'hook', uair: 'uppercut', dair: 'stomp', nair: 'spin' },
+  seraph: { jab1: 'thrust', jab2: 'wing', jab3: 'rise', ftilt: 'thrust', utilt: 'wing', dtilt: 'sweepKick', fsmash: 'thrust', usmash: 'wing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'thrust', uair: 'wing', dair: 'diveKick', nair: 'spinSlash' },
+  mantis: { jab1: 'claw', jab2: 'backhand', jab3: 'spinSlash', ftilt: 'claw', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'spinSlash', usmash: 'uppercut', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'claw', uair: 'flip', dair: 'diveKick', nair: 'spinSlash' },
+  runes: { jab1: 'fingerGun', jab2: 'cast', jab3: 'castWave', ftilt: 'fingerGun', utilt: 'castUp', dtilt: 'sweep', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'cast', uair: 'castUp', dair: 'stomp', nair: 'twirl' },
+  duelist: { jab1: 'thrust', jab2: 'backhand', jab3: 'whip', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweepKick', fsmash: 'crescent', usmash: 'upSwing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'whip', uair: 'upSwing', dair: 'stomp', nair: 'spinSlash' },
+  monk: { jab1: 'doublePalm', jab2: 'elbow', jab3: 'knee', ftilt: 'doublePalm', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'doublePalm', usmash: 'uppercut', dsmash: 'spinLow', dashAtk: 'shoulder', fair: 'doublePalm', uair: 'uppercut', dair: 'stomp', nair: 'spin' },
+  gunner: { jab1: 'thrust', jab2: 'punch', jab3: 'pound', ftilt: 'thrust', utilt: 'uppercut', dtilt: 'sweep', fsmash: 'pound', usmash: 'castUp', dsmash: 'pound', dashAtk: 'shoulder', fair: 'thrust', uair: 'uppercut', dair: 'stomp', nair: 'helicopter' },
+  wolf: { jab1: 'claw', jab2: 'claw', jab3: 'headbutt', ftilt: 'talons', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'talons', usmash: 'uppercut', dsmash: 'spinLow', dashAtk: 'shoulder', fair: 'talons', uair: 'flip', dair: 'diveKick', nair: 'spin' },
+  sprite: { jab1: 'cast', jab2: 'castWave', jab3: 'twirl', ftilt: 'fingerGun', utilt: 'castUp', dtilt: 'sweepKick', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'fingerGun', uair: 'castUp', dair: 'diveKick', nair: 'helicopter' },
+  samurai: { jab1: 'swingLow', jab2: 'swingHigh', jab3: 'spinSlash', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweepKick', fsmash: 'crescent', usmash: 'upSwing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'swingHigh', uair: 'upSwing', dair: 'stomp', nair: 'spinSlash' },
+  god: { jab1: 'decree', jab2: 'dismiss', jab3: 'smite', ftilt: 'decree', utilt: 'judgment', dtilt: 'dismiss', fsmash: 'smite', usmash: 'judgment', dsmash: 'judgment', dashAtk: 'shoulder', fair: 'smite', uair: 'judgment', dair: 'stomp', nair: 'helicopter' },
+};
+
+// Motion dynamics per personality — the "feel" layer. snap≈1 holds the windup then strikes
+// in a blink (samurai, fencer, mantis); snap≈0 coils slow and heavy (colossus, golem); hop
+// lifts the body off the ground mid-swing (sprite, raptor, seraph); recoil rocks back after
+// impact (gunner kickback, brawler follow-through).
+const ANIM_DYN: Record<string, AnimDyn> = {
+  brawler: { amp: 1.18, snap: 0.8, recoil: 1.0 },
+  knight: { amp: 1.1, wind: 1.2, snap: 0.35, recoil: 0.6 },
+  ninja: { amp: 0.95, snap: 0.95 },
+  mage: { amp: 1.12, snap: 0.4, hop: 2 },
+  golem: { amp: 1.3, wind: 1.35, snap: 0.15, recoil: 0.8 },
+  wild: { amp: 1.2, snap: 0.7, recoil: 1.1 },
+  feral: { amp: 1.15, snap: 0.85, hop: 3 },
+  mech: { amp: 0.88, snap: 0.6 },
+  hex: { amp: 1.15, snap: 0.45, hop: 1.5 },
+  striker: { amp: 1.22, snap: 0.85, recoil: 0.7 },
+  lancer: { amp: 1.0, snap: 0.95 },
+  witch: { amp: 1.18, snap: 0.4, hop: 2 },
+  bard: { amp: 1.05, snap: 0.55 },
+  raptor: { amp: 1.1, snap: 0.85, hop: 4 },
+  colossus: { amp: 1.4, wind: 1.5, snap: 0.12, recoil: 1.0 },
+  seraph: { amp: 1.1, snap: 0.5, hop: 3 },
+  mantis: { amp: 1.12, snap: 0.97 },
+  runes: { amp: 1.06, snap: 0.45, hop: 1 },
+  duelist: { amp: 0.96, snap: 0.96 },
+  monk: { amp: 1.12, snap: 0.6 },
+  gunner: { amp: 0.9, snap: 0.8, recoil: 1.3 },
+  wolf: { amp: 1.25, snap: 0.8, hop: 2.5, recoil: 0.9 },
+  sprite: { amp: 1.15, snap: 0.5, hop: 3.5 },
+  samurai: { amp: 1.05, wind: 1.3, snap: 0.98 },
+  god: { amp: 1.2, wind: 1.2, snap: 0.7, hop: 3 },
 };
 
 export function buildNormals(k: Kit): Record<string, Move> {
@@ -61,13 +96,15 @@ export function buildNormals(k: Kit): Record<string, Move> {
   const m: Record<string, Move> = {};
   const anim = k.anim ? ANIM[k.anim] : undefined;
   // Which limb each pose strikes with, so hitboxes follow the visible animation.
-  const POSE_LIMB: Record<string, 'arm' | 'foot' | 'foot2' | 'both' | 'head' | 'none'> = {
+  const POSE_LIMB: Record<string, 'arm' | 'foot' | 'foot2' | 'both' | 'head' | 'body' | 'none'> = {
     punch: 'arm', punch2: 'arm', hook: 'arm', uppercut: 'arm', overhead: 'arm', thrust: 'arm', lunge: 'arm',
     backhand: 'arm', doublePalm: 'arm', claw: 'arm', wing: 'arm', elbow: 'arm', swingLow: 'arm', swingHigh: 'arm',
     upSwing: 'arm', rush: 'arm', slam: 'arm', pound: 'arm', cast: 'arm', castUp: 'arm', castWave: 'arm', twirl: 'arm',
     grab: 'arm', pummel: 'arm', throwF: 'arm', spinSlash: 'arm', sweep: 'arm', guard: 'none', flex: 'none',
+    haymaker: 'arm', whip: 'arm', fingerGun: 'arm', crescent: 'arm', talons: 'arm', smite: 'arm', decree: 'arm', judgment: 'arm', dismiss: 'arm',
     kickF: 'foot', kickU: 'foot', stomp: 'foot', roundhouse: 'foot', axeKick: 'foot', sweepKick: 'foot', knee: 'foot',
-    diveKick: 'foot', flip: 'foot', rise: 'foot', dive: 'foot', kickB: 'foot2', spin: 'both', spinLow: 'both', headbutt: 'head',
+    diveKick: 'foot', flip: 'foot', rise: 'foot', dive: 'foot', scissor: 'foot', kickB: 'foot2', spin: 'both', spinLow: 'both',
+    helicopter: 'both', headbutt: 'head', shoulder: 'body',
   };
   const armBone: Bone = wp ? 'tip' : 'hand';
   const retarget = (hits: Hitbox[], pose: string): Hitbox[] => {
@@ -79,23 +116,25 @@ export function buildNormals(k: Kit): Record<string, Move> {
       if (limb === 'foot') return isArm(b) || b === 'foot' ? 'foot' : b;
       if (limb === 'foot2') return isArm(b) ? 'foot2' : b;
       if (limb === 'head') return isArm(b) ? 'head' : b;
+      if (limb === 'body') return isArm(b) ? 'body' : b;
       return b;
     };
     const seen = new Set<string>();
     const out: Hitbox[] = [];
     for (const h of hits) {
       const bone = map(h.bone);
-      const key = `${bone}@${h.from}@${h.to}@${h.ox}@${h.oy}`;
+      const oy = limb === 'body' && h.oy === 0 ? -44 : h.oy; // shoulder checks strike at torso height
+      const key = `${bone}@${h.from}@${h.to}@${h.ox}@${oy}`;
       if (seen.has(key)) continue; // collapse weapon tip+mid when both become one limb
       seen.add(key);
-      out.push({ ...h, bone });
+      out.push({ ...h, bone, oy });
     }
     return out;
   };
   const add = (key: string, mv: Move) => {
     const over = k.over?.[key] ?? {};
     const pose = (over.pose ?? anim?.[key] ?? mv.pose) as string;
-    const built: Move = { trailCol: k.trailCol, sfx: mv.smash ? 'heavySwing' : 'swing', ...mv, ...over, pose };
+    const built: Move = { trailCol: k.trailCol, sfx: mv.smash ? 'heavySwing' : 'swing', dyn: k.anim ? ANIM_DYN[k.anim] : undefined, ...mv, ...over, pose };
     built.hits = retarget(built.hits, pose);
     m[key] = built;
   };

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { CharCanvas, Portrait } from './CanvasViews';
 import { Confetti } from './Confetti';
 import { ROSTER } from '../engine/characters';
+import { PUBLIC_COUNT, godUnlocked, subscribeGod } from '../engine/secret';
 import { STAGE_DEFS } from '../engine/stages';
 import { LEVEL_NAMES } from '../engine/ai';
 import { audio } from '../engine/audio';
@@ -28,6 +29,9 @@ export function AdventureMap({ onBack, onBattle }: Props) {
   const [node, setNode] = useState<AdventureNode | null>(null);   // detail modal
   const [heroPick, setHeroPick] = useState(false);
   const [toast, setToast] = useState('');
+  const [godOn, setGodOn] = useState(godUnlocked());
+  useEffect(() => subscribeGod(() => setGodOn(true)), []);
+  const heroRoster = godOn ? ROSTER : ROSTER.slice(0, PUBLIC_COUNT);
   useEffect(() => subscribeAdventure(() => setSave(getSave())), []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2200); return () => clearTimeout(t); }, [toast]);
 
@@ -175,7 +179,7 @@ export function AdventureMap({ onBack, onBattle }: Props) {
               <button data-back className="btn btn-red !px-3 !py-2" onClick={() => { audio.sfx('back'); setHeroPick(false); }} aria-label="Close"><XIcon size={17} /></button>
             </div>
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-              {ROSTER.map((c, i) => (
+              {heroRoster.map((c, i) => (
                 <button key={c.id} onClick={() => { setHero(i); audio.sfx('confirm'); announcer.char(i, 0, true); setHeroPick(false); }}
                   className="flex flex-col items-center gap-1 rounded-xl border-2 p-1.5 transition-transform hover:scale-105 focus:scale-105"
                   style={{ borderColor: save.hero === i ? c.color : '#16121f', background: save.hero === i ? `linear-gradient(160deg, ${c.color}33, rgba(9,7,20,0.6))` : 'rgba(9,7,20,0.6)', boxShadow: save.hero === i ? `0 0 14px ${c.color}66` : 'none' }}>
