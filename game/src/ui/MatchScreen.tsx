@@ -3,6 +3,7 @@ import { Game } from '../engine/game';
 import { renderGame } from '../engine/render';
 import { input } from '../engine/input';
 import { audio } from '../engine/audio';
+import { announcer } from '../engine/announcer';
 import { emptyControls, type Controls, type FighterResult, type MatchConfig } from '../engine/types';
 import { getSettings, subscribeSettings, updateSettings } from '../engine/settings';
 import { TouchControls } from './TouchControls';
@@ -28,6 +29,7 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart, netRole }: Props) {
   const guestDev = netRole === 'guest' ? localDevice() : '';
   const showTouch = netRole === 'guest' ? guestDev === 'touch' : netRole === 'host' ? cfg.slots[0]?.device === 'touch' : cfg.slots.some((s) => s.kind === 'human' && s.device === 'touch');
   const pausedRef = useRef(false);
+  const lastAnn = useRef('');
   useMenuNav(paused);
   useEffect(() => subscribeSettings(() => setSt(getSettings())), []);
 
@@ -92,6 +94,8 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart, netRole }: Props) {
         if (game.training.infiniteShield) for (const f of game.fighters) f.shield = 100;
         if (netRole === 'host') { frame++; if (frame % 2 === 0) online.pushSnapshot(game); }
       }
+      const at = game.announce.text;
+      if (at && at !== lastAnn.current) { lastAnn.current = at; announcer.announce(at); }
       fpsN++; if (now - fpsT > 500) { fps = Math.round((fpsN * 1000) / (now - fpsT)); fpsN = 0; fpsT = now; }
       const dpr = canvas.width / (wrap.current?.clientWidth || canvas.width);
       renderGame(ctx, game, canvas.width, canvas.height, dpr, getSettings().showFps ? fps : 0);

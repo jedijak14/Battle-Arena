@@ -6,6 +6,7 @@ import { ROSTER } from '../engine/characters';
 import { PLAYER_COLORS } from '../engine/game';
 import { STAGE_DEFS } from '../engine/stages';
 import { audio } from '../engine/audio';
+import { announcer } from '../engine/announcer';
 import { SwordsIcon, UsersIcon, HomeIcon, TrophyIcon, TimerIcon, FlagIcon } from './Icons';
 import type { FighterResult, MatchConfig } from '../engine/types';
 
@@ -46,7 +47,12 @@ export function Results({ results, cfg, onRematch, onSelect, onMenu, onlineGuest
   const winChar = win ? ROSTER[win.char] : null;
   const modeLabel = cfg.mode === 'stock' ? `Stock ×${cfg.stocks}` : cfg.mode === 'time' ? `Time ${cfg.minutes}:00` : 'Training';
 
-  useEffect(() => { audio.sfx('win'); }, []);
+  useEffect(() => {
+    audio.sfx('win');
+    if (win) { announcer.say('winner'); announcer.char(win.char, 1.15); }
+    else announcer.say('draw');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="absolute inset-0">

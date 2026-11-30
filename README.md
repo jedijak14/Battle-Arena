@@ -1,9 +1,9 @@
 # Battle-Arena — Aether Brawl
 
-A canvas platform fighter (Smash-style) with ten original fighters, ten hazard
-stages, stock / time / training modes, **online 1-on-1 play**, keyboard +
-gamepad + touch input, and a procedural WebAudio soundtrack. The source lives
-in [`game/`](game/).
+A canvas platform fighter (Smash-style) with **fourteen original fighters**, ten
+hazard stages, stock / time / training modes, **online 1-on-1 play**, a voiced
+**SSBU-style announcer**, keyboard + gamepad + touch input, and a procedural
+WebAudio soundtrack. The source lives in [`game/`](game/).
 
 ## Run it
 
@@ -44,6 +44,15 @@ host's pause freezes both sides. Rematch instantly from the results screen.
   Time Battle / Training / Intro / Settings / How to Play).
 - **SSBU-style character select** — portrait mosaic with live player cursors
   (P1–P4 or YOU/OPP online), big fighter art + dossier, player token plates.
+- **Voiced announcer** — a real recorded narrator shouts each fighter's name on
+  select, counts down "3, 2, 1, GO!", calls "Game!" / "Time!", and declares
+  "The winner is… [fighter]!" (or "Draw!"). Toggle + volume in Settings → Audio.
+  Clips live in `game/src/assets/announcer/`; `game/slice-announcer.mjs` cuts
+  them from two studio takes (kept out of git) at MP3 frame boundaries.
+- **Fourteen fighters** — Sol, Brannoc, Zephyra, Orin, Gorrum, Thistle, Jinx,
+  Dynamo, Morrow, Cinder, plus **Frost** (ice zoner), **Vex** (hex witch),
+  **Piper** (bard) and **Talon** (sky hunter), each with a unique rig, normals
+  kit and four bespoke specials.
 - **Ten stages** — Aurelian Ruins, Cinderforge Foundry, Aether Drift, Voltage
   Rooftop, Moonlit Grove, Omega Void, plus Skyrail Crossing (express train +
   gondola), Volcanic Core (rising lava tide), Frostspire Summit (blizzards +

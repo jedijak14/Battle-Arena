@@ -435,5 +435,157 @@ const CINDER: CharDef = {
   },
 };
 
-export const ROSTER: CharDef[] = [SOL, BRANNOC, ZEPHYRA, ORIN, GORRUM, THISTLE, JINX, DYNAMO, MORROW, CINDER];
+// ============================================================ FROST
+const FROST: CharDef = {
+  id: 'frost', name: 'Frost', title: 'Glacier Dancer', role: 'Ice Zoner', color: '#6fc3ff',
+  blurb: 'A skater carved from living ice. Glides across the arena, fans out crystal shards, and freezes the ground beneath her foes.',
+  stats: { weight: 86, walk: 2.8, run: 5.6, airSpeed: 3.6, airAccel: 0.24, traction: 0.4, gravity: 0.48, fall: 8.5, fastFall: 13, jump: 12.4, djump: 11.2, jumps: 2, w: 28, h: 94 },
+  rig: RIGS.frost, fx: 'magic', maxCharge: 60, throws: defaultThrows(0.9),
+  specials: { n: ['Ice Shard', 'Fan of three crystal shards.'], s: ['Glacier Slide', 'Low sliding dash that leaves a trail of ice.'], u: ['Ice Pillar', 'Rides a growing crystal spire skyward.'], d: ['Frost Nova', 'Lingering cold cloud that drags foes in and chips them.'] },
+  signature: 'Slippery traction + zoning shards + pull cloud',
+  ai: { range: 200, zoner: true, grabby: 0.05, projSpecial: 'nspec', recovery: 'up' },
+  ratings: { power: 5, speed: 6, range: 8, weight: 3, air: 6 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 0.9, kbm: 0.9, sp: 0.85, rg: 1.0, fx: 'magic', trailCol: '#9fdcff' }),
+    nspec: {
+      name: 'Ice Shard', startup: 10, active: 2, recovery: 15, pose: 'cast', hits: [], sfx: 'proj',
+      ev: [{ at: 10, fn: (f, g) => { for (const a of [-0.18, 0, 0.18]) g.spawn(f, { kind: 'kunai', dx: 28, dy: -48, vx: 12 * Math.cos(a), vy: 12 * Math.sin(a) + (air(f) ? 1.2 : 0), r: 8, life: 55, dmg: 3.4, bkb: 3.2, ks: 0.2, ang: 30, grav: 0.05, fx: 'magic', col: '#9fdcff', col2: '#ffffff' }); g.snd('proj'); } }],
+    },
+    sspec: {
+      name: 'Glacier Slide', startup: 7, active: 20, recovery: 18, pose: 'rush', gravMul: 0.3,
+      hits: [H({ bone: 'body', ox: 10, oy: -20, r: 26, from: 7, to: 26, rehit: 7, dmg: 2.6, bkb: 3, ks: 0.2, ang: 30, fx: 'magic' }), H({ bone: 'body', ox: 14, oy: -22, r: 28, from: 26, to: 29, dmg: 5, bkb: 6, ks: 0.7, ang: 38, fx: 'magic' })],
+      ev: [{ at: 6, fn: (f, g) => { f.vx = 12 * f.facing; g.snd('warp'); g.dust(f.x, f.y, -f.facing); } }],
+      tick: (f, g, mf) => { if (mf >= 6 && mf < 27) { f.vx = 11.5 * f.facing; if (mf % 3 === 0) g.burst(f.x - f.facing * 14, f.y, '#9fdcff', 1, 1, 3, 12); } else if (mf >= 27) f.vx *= 0.7; },
+    },
+    uspec: {
+      name: 'Ice Pillar', startup: 8, active: 26, recovery: 20, pose: 'rise', helpless: true, gravMul: 0.3, airCtrl: 0.6,
+      hits: [H({ bone: 'tip', r: 26, from: 8, to: 31, rehit: 5, dmg: 2.2, bkb: 3, ks: 0, ang: 82, fx: 'magic' }), H({ bone: 'mid', r: 22, from: 8, to: 31, rehit: 5, dmg: 2.2, bkb: 3, ks: 0, ang: 82, fx: 'magic' }), H({ bone: 'tip', r: 30, from: 31, to: 35, dmg: 7, bkb: 7, ks: 0.9, ang: 82, fx: 'magic' })],
+      ev: [{ at: 8, fn: (f, g) => { f.vy = -13.5; f.grounded = false; g.snd('magic'); g.ring(f.x, f.y, '#9fdcff', 55); } }],
+      tick: (f, g, mf) => { if (mf > 8 && mf < 30) { f.vy = Math.min(f.vy, -11 + (mf - 8) * 0.18); g.burst(f.x, f.y + 4, '#dff2ff', 1, 3, 4, 90); } },
+    },
+    dspec: {
+      name: 'Frost Nova', startup: 14, active: 2, recovery: 20, pose: 'sweep', hits: [],
+      ev: [{ at: 14, fn: (f, g) => { g.spawn(f, { kind: 'cloud', dx: 36, dy: -26, vx: 0.3, r: 52, scale: 1.5, life: 200, pierce: true, rehit: 16, dmg: 2.2, bkb: 2, ks: 0, ang: 80, fx: 'magic', col: '#9fdcff', col2: '#ffffff', pull: 0.5, solidDie: false, reflectable: false }); g.snd('magic'); } }],
+    },
+  },
+};
+
+// ============================================================ VEX
+const VEX: CharDef = {
+  id: 'vex', name: 'Vex', title: 'Hexweaver', role: 'Witch / Disruptor', color: '#9d5cff',
+  blurb: 'A cackling hex witch who curses foes with homing bolts, warps behind their backs, and sows cursed runes across the field.',
+  stats: { weight: 80, walk: 2.6, run: 5.0, airSpeed: 3.7, airAccel: 0.25, traction: 0.5, gravity: 0.4, fall: 7.0, fastFall: 11, jump: 11.8, djump: 10.8, jumps: 2, w: 28, h: 96 },
+  rig: RIGS.vex, fx: 'shadow', maxCharge: 60, throws: defaultThrows(0.85),
+  specials: { n: ['Hex Bolt', 'A cackling skull that hunts the nearest foe.'], s: ['Warp Hex', 'Teleports behind the nearest foe and strikes.'], u: ['Broom Flight', 'Rides her broom in a floating glide.'], d: ['Cursed Rune', 'Lay up to two proximity hex runes.'] },
+  signature: 'Homing curse + back-teleport + trap runes',
+  ai: { range: 180, zoner: true, grabby: 0.05, projSpecial: 'nspec', recovery: 'teleport' },
+  ratings: { power: 5, speed: 5, range: 9, weight: 2, air: 7 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 0.85, kbm: 0.9, sp: 1.0, rg: 1.1, fx: 'shadow', trailCol: '#b8ff7a' }),
+    nspec: {
+      name: 'Hex Bolt', startup: 15, active: 2, recovery: 18, pose: 'cast', hits: [], sfx: 'magic',
+      ev: [{ at: 15, fn: (f, g) => { g.spawn(f, { kind: 'skull', dx: 32, dy: -52, vx: 6.5, r: 14, life: 130, pierce: true, dmg: 6, bkb: 4, ks: 0.5, ang: 40, fx: 'shadow', col: '#b8ff7a', col2: '#e8ffd0', solidDie: false,
+        tick: (p, gg) => { if (p.age > 18) { const t = nearestFoe(p, p.owner, gg); if (t) { const dx = t.x - p.x, dy = t.y - 45 - p.y, m = Math.hypot(dx, dy) || 1; p.vx += (dx / m * 6.4 - p.vx) * 0.1; p.vy += (dy / m * 6.4 - p.vy) * 0.1; p.face = p.vx >= 0 ? 1 : -1; } } if (p.age % 4 === 0) gg.burst(p.x, p.y, '#b8ff7a', 1, 1.5, 4, 16); } }); g.snd('magic'); } }],
+    },
+    sspec: {
+      name: 'Warp Hex', startup: 10, active: 8, recovery: 20, pose: 'cast', invuln: [4, 12], gravMul: 0.2,
+      hits: [H({ bone: 'tip', r: 28, from: 12, to: 18, dmg: 9, bkb: 6, ks: 0.8, ang: 45, fx: 'shadow', stop: 3 }), H({ bone: 'mid', r: 24, from: 12, to: 18, dmg: 9, bkb: 6, ks: 0.8, ang: 45, fx: 'shadow', stop: 3 })],
+      ev: [{ at: 8, fn: (f, g) => { const t = nearestFoe(f, f.idx, g); g.burst(f.x, f.y - 40, '#b8ff7a', 18, 6); g.snd('warp'); if (t) { f.x = t.x - t.facing * 50; f.y = t.y; f.facing = t.facing; f.vx = 0; f.vy = 0; } f.hideT = 3; g.burst(f.x, f.y - 40, '#b8ff7a', 18, 6); g.afterimage(f, '#b8ff7a'); } }],
+    },
+    uspec: {
+      name: 'Broom Flight', startup: 8, active: 50, recovery: 14, pose: 'castUp', airCtrl: 1.4, gravMul: 0.2,
+      hits: [H({ bone: 'head', oy: -14, r: 28, from: 8, to: 34, rehit: 8, dmg: 2, bkb: 3, ks: 0.1, ang: 82, fx: 'shadow' })],
+      ev: [{ at: 8, fn: (f, g) => { f.vy = -10.5; f.grounded = false; g.snd('warp'); g.ring(f.x, f.y - 20, '#b8ff7a', 50); } }],
+      tick: (f, g, mf) => { if (mf > 22 && mf < 56) f.vy = Math.min(f.vy, 1.2); if (mf > 8 && mf % 3 === 0) g.burst(f.x, f.y - 60, '#b8ff7a', 1, 2, 4, 40, true); },
+    },
+    dspec: {
+      name: 'Cursed Rune', startup: 16, active: 2, recovery: 18, pose: 'cast', hits: [],
+      ev: [{ at: 16, fn: (f, g) => {
+        const mine = g.projs.filter((p) => p.kind === 'rune' && p.owner === f.idx);
+        if (mine.length >= 2) mine[0].dead = true;
+        g.spawn(f, { kind: 'rune', dx: 46, dy: -4, vx: 0, r: 20, life: 800, armed: false, dmg: 11, bkb: 6, ks: 0.9, ang: 80, fx: 'shadow', col: '#8f5fe8', col2: '#b8ff7a', solidDie: false, reflectable: false, hp: 0, data: { passive: 1 },
+          tick: (p, gg) => {
+            if (p.armed || p.age < 24) return;
+            const t = nearestFoe(p, p.owner, gg);
+            if (t && Math.abs(t.x - p.x) < 52 && Math.abs(t.y - p.y) < 70) { p.armed = true; p.r = 54; p.life = Math.min(p.life, 5); p.data.passive = 0; p.hitMap = {}; gg.burst(p.x, p.y, '#b8ff7a', 28, 8); gg.ring(p.x, p.y, '#8f5fe8', 80); gg.shake(5); gg.snd('explode', 0.6); }
+          },
+        }); g.snd('magic');
+      } }],
+    },
+  },
+};
+
+// ============================================================ PIPER
+const PIPER: CharDef = {
+  id: 'piper', name: 'Piper', title: 'Wandering Bard', role: 'Support / Zoner', color: '#ffde59',
+  blurb: 'A merry bard whose lute weaponizes sound. Piercing sound rings, a crescendo rush, and a lullaby that lulls foes into a dragging haze.',
+  stats: { weight: 84, walk: 2.9, run: 5.4, airSpeed: 3.5, airAccel: 0.24, traction: 0.55, gravity: 0.46, fall: 8.5, fastFall: 13, jump: 12.2, djump: 11.0, jumps: 2, w: 28, h: 92 },
+  rig: RIGS.piper, fx: 'wind', maxCharge: 60, throws: defaultThrows(0.9),
+  specials: { n: ['Sound Wave', 'A piercing ring of sound that shreds shields.'], s: ['Crescendo', 'Rolling rush that builds into a finishing note.'], u: ['High Note', 'Spinning ascent on a column of song.'], d: ['Lullaby', 'A haze that drags foes in, chips them, and mends Piper.'] },
+  signature: 'Piercing rings + sustain cloud + self-heal',
+  ai: { range: 140, zoner: true, grabby: 0.05, projSpecial: 'nspec', recovery: 'up' },
+  ratings: { power: 4, speed: 6, range: 7, weight: 3, air: 7 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 0.9, kbm: 0.9, sp: 0.9, rg: 1.0, fx: 'wind', trailCol: '#ffe89a' }),
+    nspec: {
+      name: 'Sound Wave', startup: 14, active: 2, recovery: 18, pose: 'cast', hits: [], sfx: 'magic',
+      ev: [{ at: 14, fn: (f, g) => { g.spawn(f, { kind: 'orb2', dx: 40, dy: -52, vx: 3.2, r: 26, scale: 1.7, life: 85, pierce: true, rehit: 7, dmg: 1.8, bkb: 2.5, ks: 0, ang: 60, fx: 'wind', col: '#ffde59', col2: '#fff6d0' }); g.snd('magic'); } }],
+    },
+    sspec: {
+      name: 'Crescendo', startup: 8, active: 24, recovery: 18, pose: 'flip', gravMul: 0.4,
+      hits: [H({ bone: 'body', oy: -38, r: 27, from: 8, to: 30, rehit: 8, dmg: 3.2, bkb: 3, ks: 0.3, ang: 50, fx: 'wind' }), H({ bone: 'body', ox: 8, oy: -38, r: 28, from: 30, to: 33, dmg: 6, bkb: 6, ks: 0.8, ang: 45, fx: 'wind' })],
+      ev: [{ at: 6, fn: (f, g) => { f.vx = 8.5 * f.facing; g.snd('djump'); g.dust(f.x, f.y, -f.facing); } }],
+      tick: (f, g, mf) => { if (mf >= 6 && mf < 32) { f.vx = 8.2 * f.facing; if (mf % 6 === 0) g.ring(f.x, f.y - 38, '#ffe89a', 40, 10); } else if (mf >= 32) f.vx *= 0.8; },
+    },
+    uspec: {
+      name: 'High Note', startup: 5, active: 30, recovery: 14, pose: 'twirl', airCtrl: 1.5, gravMul: 0.2,
+      hits: [H({ bone: 'body', oy: -46, r: 34, from: 5, to: 34, rehit: 5, dmg: 1.8, bkb: 2, ks: 0, ang: 82, fx: 'wind' }), H({ bone: 'body', oy: -46, r: 36, from: 34, to: 37, dmg: 4, bkb: 7, ks: 0.7, ang: 82, fx: 'wind' })],
+      ev: [{ at: 5, fn: (f, g) => { f.vy = -12.5; f.grounded = false; g.snd('djump'); g.ring(f.x, f.y - 10, '#ffe89a', 50); } }],
+      tick: (f, g, mf) => { if (mf > 5 && mf < 26) f.vy = Math.min(f.vy, -11.4 + (mf - 5) * 0.12); if (mf % 4 === 0) g.burst(f.x, f.y - 20, '#fff6d0', 2, 3, 3, 14); },
+    },
+    dspec: {
+      name: 'Lullaby', startup: 14, active: 2, recovery: 20, pose: 'sweep', hits: [],
+      ev: [{ at: 14, fn: (f, g) => { g.spawn(f, { kind: 'cloud', dx: 38, dy: -30, vx: 0.3, r: 50, scale: 1.4, life: 210, pierce: true, rehit: 18, dmg: 2.2, bkb: 2, ks: 0, ang: 80, fx: 'wind', col: '#ffe89a', col2: '#ffde59', heal: 0.3, pull: 0.7, solidDie: false, reflectable: false }); g.snd('magic'); } }],
+    },
+  },
+};
+
+// ============================================================ TALON
+const TALON: CharDef = {
+  id: 'talon', name: 'Talon', title: 'Sky Hunter', role: 'Aerial Rushdown', color: '#b8743a',
+  blurb: 'A hawk knight with three flaps and a bronze spear. Fans razor feathers, dives from the sky, and snatches foes in his talons.',
+  stats: { weight: 98, walk: 2.7, run: 5.8, airSpeed: 4.0, airAccel: 0.26, traction: 0.55, gravity: 0.44, fall: 8.0, fastFall: 12.5, jump: 12.8, djump: 11.6, jumps: 3, w: 32, h: 94 },
+  rig: RIGS.talon, fx: 'slash', maxCharge: 60, throws: defaultThrows(1.05),
+  specials: { n: ['Feather Fan', 'Fan of three razor feathers.'], s: ['Talon Dive', 'Diagonal diving kick with a crashing landing.'], u: ['Gust Wings', 'Two powerful wing flaps skyward.'], d: ['Sky Snatch', 'Unblockable command grab that slams foes down.'] },
+  signature: 'Triple flap + dive kick + command grab',
+  ai: { range: 75, zoner: false, grabby: 0.4, projSpecial: 'nspec', recovery: 'up' },
+  ratings: { power: 7, speed: 7, range: 6, weight: 5, air: 9 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 1.0, kbm: 1.0, sp: 0.9, rg: 1.15, fx: 'slash', trailCol: '#ffd27a' }),
+    nspec: {
+      name: 'Feather Fan', startup: 9, active: 2, recovery: 14, pose: 'cast', hits: [], sfx: 'proj',
+      ev: [{ at: 9, fn: (f, g) => { for (const a of [-0.16, 0, 0.16]) g.spawn(f, { kind: 'kunai', dx: 28, dy: -48, vx: 13 * Math.cos(a), vy: 13 * Math.sin(a) + (air(f) ? 1.4 : 0), r: 8, life: 52, dmg: 3, bkb: 3, ks: 0.15, ang: 28, grav: 0.03, fx: 'slash', col: '#f0e0c0', col2: '#ffd27a' }); g.snd('proj'); } }],
+    },
+    sspec: {
+      name: 'Talon Dive', startup: 14, active: 34, recovery: 16, pose: 'dive', gravMul: 0,
+      hits: [H({ bone: 'foot', oy: 4, r: 30, from: 14, to: 48, dmg: 11, bkb: 6, ks: 0.85, ang: -40, fx: 'slash', stop: 3 })],
+      ev: [{ at: 4, fn: (f, g) => { if (f.grounded) { f.vy = -8; f.grounded = false; g.dust(f.x, f.y, 1); } g.snd('heavySwing'); } }, { at: 14, fn: (f, g) => { f.vx = 8 * f.facing; f.vy = 12; g.snd('heavySwing'); } }],
+      tick: (f, g, mf) => { if (mf >= 14 && mf < 48 && !f.grounded) { f.vx = 8 * f.facing; f.vy = 12; g.burst(f.x, f.y - 20, '#ffd27a', 1, 2, 5, 16); } else if (mf < 14) { f.vy = Math.min(f.vy + 0.2, 2); f.vx *= 0.9; } },
+      onLand: (f, g) => { g.shake(5); g.ring(f.x, f.y - 4, '#ffd27a', 60); g.dust(f.x, f.y, 1); g.dust(f.x, f.y, -1); g.snd('explode', 0.5); f.setMf(48); },
+    },
+    uspec: {
+      name: 'Gust Wings', startup: 6, active: 40, recovery: 16, pose: 'rise', helpless: false, airCtrl: 1.2, gravMul: 0.25,
+      hits: [H({ bone: 'body', ox: -10, oy: -42, r: 38, from: 6, to: 46, rehit: 8, dmg: 2.2, bkb: 3, ks: 0.1, ang: 82, fx: 'wind' })],
+      ev: [{ at: 6, fn: (f, g) => { f.vy = -11.5; f.grounded = false; g.snd('djump'); g.ring(f.x, f.y - 30, '#ffd27a', 60); } }, { at: 26, fn: (f, g) => { f.vy = -11; g.snd('djump'); g.ring(f.x, f.y - 30, '#ffd27a', 60); g.burst(f.x, f.y - 30, '#f0e0c0', 10, 5); } }],
+      tick: (f, g, mf) => { if (mf > 6 && mf < 20) f.vy = Math.min(f.vy, -9.5 + (mf - 6) * 0.4); if (mf > 26 && mf < 40) f.vy = Math.min(f.vy, -9.4 + (mf - 26) * 0.4); if (mf % 4 === 0) g.burst(f.x - 8, f.y - 40, '#ffd27a', 1, 2, 4, 16); },
+    },
+    dspec: {
+      name: 'Sky Snatch', ground: true, startup: 12, active: 4, recovery: 26, pose: 'grab',
+      hits: [H({ bone: 'hand', r: 24, from: 12, to: 16, grab: true, dmg: 0 }), H({ bone: 'body', ox: 36, oy: -44, r: 24, from: 12, to: 16, grab: true, dmg: 0 })],
+      autoThrow: { after: 24, dmg: 13, bkb: 7, ks: 1.0, ang: 60 },
+    },
+  },
+};
+
+export const ROSTER: CharDef[] = [SOL, BRANNOC, ZEPHYRA, ORIN, GORRUM, THISTLE, JINX, DYNAMO, MORROW, CINDER, FROST, VEX, PIPER, TALON];
 export { foes };

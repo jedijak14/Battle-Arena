@@ -188,6 +188,30 @@ for (let si = 0; si < STAGE_DEFS.length; si++) {
   assert(dx < 2 && guest.fighters[0].percent === host.fighters[0].percent, `stage ${si + 1} ${STAGE_DEFS[si].name}: sim → snap → guest render`);
 }
 
+// 9. roster integrity + new fighter simulation + announcer fallback
+console.log('▶ roster + new fighters + announcer');
+const { ROSTER } = await server.ssrLoadModule('/src/engine/characters.ts');
+assert(ROSTER.length === 14, 'roster has 14 fighters');
+for (const c of ROSTER) {
+  assert(!!c.moves.nspec && !!c.moves.sspec && !!c.moves.uspec && !!c.moves.dspec && !!c.moves.jab1 && !!c.moves.fsmash && !!c.rig, `${c.name} has full moveset + rig`);
+}
+const { announcer } = await server.ssrLoadModule('/src/engine/announcer.ts');
+announcer.say('go'); announcer.char(10); announcer.announce('GAME!'); // must not throw without AudioContext
+assert(true, 'announcer degrades silently without audio');
+for (let ci = 10; ci < 14; ci++) {
+  let host;
+  const ctl = () => ({ ...emptyControls(), x: Math.sin(host.time * 0.04), special: host.time % 25 < 4, attack: host.time % 30 < 3, jump: host.time % 45 < 2, y: host.time % 60 < 3 ? 1 : 0 });
+  const cfg = { mode: 'stock', stocks: 3, minutes: 3, stage: ci % 10, hazards: true, slots: [
+    { kind: 'human', device: 'kb1', char: ci, level: 2, name: 'P1' },
+    { kind: 'human', device: 'kb2', char: (ci + 1) % 14, level: 2, name: 'P2' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P4' }] };
+  host = new Game(cfg, [ctl, () => emptyControls()]);
+  for (let f = 0; f < 420; f++) host.step();
+  renderGame(nctx, host, 800, 600, 1, 0);
+  assert(true, `${ROSTER[ci].name} specials sim + render OK`);
+}
+
 await server.close();
 if (errors.length) { console.error('\n✗ runtime errors:\n' + errors.join('\n')); process.exit(1); }
 console.log('\n✅ SMOKE TEST PASSED — no runtime errors across all screens');

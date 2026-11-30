@@ -6,7 +6,7 @@ export type PadMap = Record<Action, number>;
 export type PadLayout = 'xbox' | 'playstation' | 'switch' | 'generic';
 
 export interface Settings {
-  master: number; sfx: number; music: number;
+  master: number; sfx: number; music: number; announcer: boolean; announcerVol: number;
   quality: 'low' | 'medium' | 'high';
   screenShake: boolean; showFps: boolean; touchScale: number; touchOpacity: number;
   deadzone: number; tapJump: boolean;
@@ -29,7 +29,7 @@ export const PAD_STANDARD: PadMap = { attack: 0, special: 1, jump: 2, shield: 5,
 export const PAD_NINTENDO: PadMap = { attack: 1, special: 0, jump: 3, shield: 5, grab: 7, smash: 2 };
 
 const DEFAULTS: Settings = {
-  master: 0.7, sfx: 0.8, music: 0.45, quality: 'high', screenShake: true, showFps: false,
+  master: 0.7, sfx: 0.8, music: 0.45, announcer: true, announcerVol: 0.95, quality: 'high', screenShake: true, showFps: false,
   touchScale: 1, touchOpacity: 0.75, deadzone: 0.18, tapJump: true,
   kb1: { ...KB1 }, kb2: { ...KB2 }, pad: { ...PAD_STANDARD }, padPreset: 'standard', hitstopScale: 1,
 };

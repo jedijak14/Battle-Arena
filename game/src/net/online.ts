@@ -8,6 +8,7 @@ import { emptyControls, type Controls, type FighterResult, type MatchConfig } fr
 import type { Game } from '../engine/game';
 import { input } from '../engine/input';
 import { audio } from '../engine/audio';
+import { announcer } from '../engine/announcer';
 import { STAGE_DEFS } from '../engine/stages';
 
 export type OnlinePhase = 'off' | 'waiting' | 'select' | 'stage' | 'vs' | 'match' | 'results';
@@ -172,7 +173,7 @@ class OnlineSession {
         this.room?.send({ t: 'welcome', name: 'Host', char: this.myChar });
         audio.sfx('confirm'); this.bump();
         break;
-      case 'pick': this.remoteChar = m.char as number; this.bump(); break;
+      case 'pick': this.remoteChar = m.char as number; announcer.char(this.remoteChar); this.bump(); break;
       case 'input': this.remoteInput = { ...emptyControls(), ...(m.c as Controls) }; break;
       case 'rematch': if (this.cfg) this.startMatch(this.cfg); break;
       case 'leave': this.abort('Opponent left the room.'); break;
@@ -185,7 +186,7 @@ class OnlineSession {
         this.remoteChar = m.char as number;
         this.phase = 'select'; audio.sfx('confirm'); this.bump();
         break;
-      case 'pick': this.remoteChar = m.char as number; this.bump(); break;
+      case 'pick': this.remoteChar = m.char as number; announcer.char(this.remoteChar); this.bump(); break;
       case 'phase':
         this.phase = m.p as OnlinePhase; this.bump();
         break;

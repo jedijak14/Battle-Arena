@@ -504,5 +504,167 @@ export const cinder: RigDef = {
   },
 };
 
-export const RIGS = { brannoc, zephyra, orin, gorrum, thistle, jinx, sol, dynamo, morrow, cinder };
+// ---------------------------------------------------------------- FROST (ice skater, crystal blade)
+export const frost: RigDef = {
+  d: { torsoH: 28, torsoW: 18, headR: 10, uArm: 18, fArm: 17, armW: 7, thigh: 22, shin: 22, legW: 8, handR: 4.5, footL: 14 },
+  prop: { len: 48, ang: 0, grip: 8 },
+  idle: { aF: [0.7, 1.9], aB: [-0.2, 0.5], lean: 0.08 },
+  pal: { skin: '#e8f0f8', main: '#bfe4ff', sub: '#3a7ca8', accent: '#ffffff', dark: '#1a3a5a', glow: '#9fdcff' },
+  armSwing: 0.35, foot: 'shoe',
+  colors: { arm: '#bfe4ff', leg: '#8fc4e8', hand: '#e8f0f8', foot: '#3a7ca8', torso: '#bfe4ff' },
+  back(p, v) {
+    const k = v.sk;
+    for (let i = 0; i < 3; i++) {
+      const a = v.t * 0.03 + i * 2.1, x = k.neck.x - 14 + Math.cos(a) * 12, y = k.neck.y + 6 + Math.sin(a) * 16;
+      p.poly([x, y - 7, x + 4, y, x, y + 7, x - 4, y], '#9fdcff');
+    }
+    const o = trail(v) + wave(v, 0, 2, 0.1);
+    p.blob([k.neck.x - 1, k.neck.y + 2, k.neck.x - 7 + o * 0.3, k.neck.y + 18, k.neck.x - 13 + o, k.hip.y + 24, k.neck.x + 1 + o * 0.6, k.hip.y + 26, k.neck.x + 5, k.neck.y + 16], '#3a7ca8');
+  },
+  torso(p) {
+    p.blob([-7, 2, 7, 2, 9, -13, 8, -28, -8, -28, -9, -13], '#bfe4ff');
+    p.rrect(-9, -28, 18, 5, 2, '#ffffff');
+    p.rrect(-8, -6, 16, 5, 1.5, '#3a7ca8');
+    p.line([0, -24, 0, -8], 1.6, '#3a7ca8');
+    p.dot(0, -18, 2.4, '#9fdcff');
+  },
+  head(p, v) {
+    const R = 10;
+    p.blob([-R, 2, -R * 1.1, -R * 0.8, 0, -R * 1.5, R * 1.1, -R * 0.8, R, 2, R * 0.4, -R * 0.2, -R * 0.4, -R * 0.2], '#3a7ca8');
+    p.circle(0, 0, R * 0.82, '#e8f0f8');
+    eyes(p, v, R * 0.35, R * 0.05, 1.9, { col: '#fff', pupil: '#2a6a9a', gap: 5 });
+    p.line([-R * 0.5, R * 0.5, R * 0.5, R * 0.5], 1.4, '#8fc4e8');
+  },
+  weapon(p, v) {
+    const k = v.sk;
+    along(p, k.propBase, k.propAng, () => {
+      p.rrect(-2, -3, 4, 11, 1.5, '#3a7ca8');
+      p.poly([-6, 8, 6, 8, 4, 12, -4, 12], '#9fdcff');
+      p.poly([-3.2, 12, 3.2, 12, 2.4, 48, 0, 56, -2.4, 48], '#dff2ff');
+      p.dpoly([-0.6, 14, 1, 14, 0.8, 50, -0.6, 50], 'rgba(120,200,255,0.9)');
+      if (v.atk || v.buff) p.glow(0, 36, 30, '#9fdcff', 0.6);
+    });
+  },
+};
+
+// ---------------------------------------------------------------- VEX (hex witch, orb staff)
+export const vex: RigDef = {
+  d: { torsoH: 26, torsoW: 17, headR: 10, uArm: 17, fArm: 16, armW: 6.5, thigh: 20, shin: 20, legW: 7.5, handR: 4.5, footL: 12 },
+  prop: { len: 56, ang: 0, grip: 8, two: true },
+  idle: { aF: [0.6, 1.8], aB: [0.4, 2.0], lean: 0.05 },
+  pal: { skin: '#e8d8c0', main: '#3a2a5a', sub: '#8f5fe8', accent: '#7bc950', dark: '#1a1030', glow: '#b8ff7a' },
+  armSwing: 0.2, foot: 'bare',
+  colors: { arm: '#3a2a5a', leg: '#2a1c46', hand: '#e8d8c0', foot: '#e8d8c0', torso: '#3a2a5a' },
+  back(p, v) {
+    const k = v.sk;
+    const a = v.t * 0.05, x = k.neck.x - 18 + Math.cos(a) * 6, y = k.neck.y - 4 + Math.sin(a) * 8;
+    p.circle(x, y, 5, '#7bc950'); p.glow(x, y, 16, '#b8ff7a', 0.7);
+    const o = trail(v) + wave(v, 0, 3, 0.09);
+    p.blob([k.neck.x - 2, k.neck.y + 2, k.neck.x - 10 + o * 0.4, k.neck.y + 20, k.neck.x - 16 + o, k.hip.y + 30, k.neck.x - 4 + o * 0.7, k.hip.y + 32, k.neck.x + 4, k.neck.y + 18], '#2a1c46');
+  },
+  torso(p) {
+    p.blob([-7, 2, 7, 2, 9, -12, 8, -26, -8, -26, -9, -12], '#3a2a5a');
+    p.poly([-8, -2, 8, -2, 12, 16, -12, 16], '#2a1c46');
+    p.rrect(-8, -8, 16, 4, 1.5, '#7bc950');
+    p.dot(0, -16, 2.6, '#8f5fe8');
+  },
+  head(p, v) {
+    const R = 10;
+    p.circle(0, 0, R * 0.85, '#e8d8c0');
+    eyes(p, v, R * 0.35, R * 0.05, 1.9, { col: '#d8ffb0', pupil: '#2a5a1a', gap: 5 });
+    // witch hat
+    p.poly([-R * 1.7, -R * 0.5, R * 1.7, -R * 0.5, R * 0.9, -R * 0.9, -R * 0.9, -R * 0.9], '#2a1c46');
+    p.poly([-R * 0.9, -R * 0.8, R * 0.9, -R * 0.8, R * 0.2, -R * 2.6, -R * 0.5, -R * 2.2], '#3a2a5a');
+    p.rrect(-R * 0.9, -R * 1.0, R * 1.8, 3, 1, '#7bc950');
+  },
+  weapon(p, v) {
+    const k = v.sk;
+    along(p, k.propBase, k.propAng, () => {
+      p.rrect(-2, -4, 4, 52, 1.5, '#5a3a2a');
+      p.circle(0, 56, 7, '#8f5fe8'); p.glow(0, 56, 20, '#b8ff7a', v.atk ? 0.9 : 0.5);
+      p.dot(0, 56, 3, '#d8ffb0');
+    });
+  },
+};
+
+// ---------------------------------------------------------------- PIPER (bard, lute)
+export const piper: RigDef = {
+  d: { torsoH: 27, torsoW: 19, headR: 10, uArm: 18, fArm: 17, armW: 7, thigh: 21, shin: 21, legW: 8, handR: 5, footL: 14 },
+  prop: { len: 40, ang: 0.5, grip: 8, two: true },
+  idle: { aF: [0.8, 1.6], aB: [0.5, 1.9], lean: 0.06 },
+  pal: { skin: '#f0c9a0', main: '#2a6a4a', sub: '#ffde59', accent: '#e86b5a', dark: '#1a3a2a', glow: '#ffe89a' },
+  armSwing: 0.3, foot: 'shoe',
+  colors: { arm: '#2a6a4a', leg: '#3a5a3a', hand: '#f0c9a0', foot: '#5a3a2a', torso: '#2a6a4a' },
+  back(p, v) {
+    const k = v.sk, o = trail(v) + wave(v, 0, 2, 0.1);
+    p.blob([k.neck.x - 1, k.neck.y + 2, k.neck.x - 8 + o * 0.3, k.neck.y + 18, k.neck.x - 14 + o, k.hip.y + 24, k.neck.x + o * 0.6, k.hip.y + 26, k.neck.x + 5, k.neck.y + 16], '#e86b5a');
+    if (v.atk) for (let i = 0; i < 3; i++) { const x = k.neck.x + 14 + i * 8, y = k.neck.y - 10 - i * 9 + wave(v, i, 3, 0.2); p.dot(x, y, 2.4, '#ffde59'); p.line([x + 2, y, x + 2, y - 8], 1.6, '#ffde59'); }
+  },
+  torso(p) {
+    p.blob([-8, 2, 8, 2, 10, -13, 9, -27, -9, -27, -10, -13], '#2a6a4a');
+    p.rrect(-9, -7, 18, 5, 1.5, '#5a3a2a'); p.rrect(-2, -8, 4, 7, 1, '#ffde59');
+    p.line([-6, -24, 6, -12], 1.6, '#ffde59');
+  },
+  head(p, v) {
+    const R = 10;
+    p.circle(0, 0, R, '#f0c9a0');
+    p.blob([-R, -R * 0.2, -R * 0.8, -R * 1.1, R * 0.6, -R * 1.2, R * 1.1, -R * 0.4, R * 0.4, -R * 0.5, -R * 0.3, -R * 0.4], '#2a6a4a');
+    p.poly([R * 0.2, -R * 1.1, R * 1.4, -R * 2.0, R * 0.9, -R * 0.9], '#e86b5a');
+    eyes(p, v, R * 0.4, R * 0.15, 2, { col: '#fff', pupil: '#3a5a2a', gap: 5.5 });
+    p.line([R * 0.1, R * 0.6, R * 0.7, R * 0.55], 1.4, '#b0785a');
+  },
+  weapon(p, v) {
+    const k = v.sk;
+    along(p, k.propBase, k.propAng, () => {
+      p.rrect(-2.4, -2, 4.8, 26, 1.5, '#5a3a2a');
+      p.ell(0, 34, 12, 15, 0, '#b8743a');
+      p.ell(0, 34, 8, 11, 0, '#d9a86a');
+      p.dot(0, 34, 3.4, '#3a2410');
+      for (let i = -1; i <= 1; i++) p.line([i * 2.4, 2, i * 2.4, 44], 0.8, '#ffe89a');
+      if (v.atk) p.glow(0, 34, 26, '#ffe89a', 0.6);
+    });
+  },
+};
+
+// ---------------------------------------------------------------- TALON (hawk knight, spear)
+export const talon: RigDef = {
+  d: { torsoH: 30, torsoW: 22, headR: 11, uArm: 19, fArm: 18, armW: 9, thigh: 21, shin: 21, legW: 10, handR: 5.5, footL: 16 },
+  prop: { len: 62, ang: 0, grip: 9 },
+  idle: { aF: [0.7, 1.9], aB: [-0.3, 0.6], lean: 0.07 },
+  pal: { skin: '#d9b088', main: '#8a5a2a', sub: '#b8743a', accent: '#f0e0c0', dark: '#3a2410', glow: '#ffd27a' },
+  armSwing: 0.25, foot: 'claw',
+  colors: { arm: '#8a5a2a', leg: '#6a4a2a', hand: '#d9b088', foot: '#c89a5a', torso: '#8a5a2a' },
+  back(p, v) {
+    const k = v.sk, flap = wave(v, 0, 4, 0.12) + (v.grounded ? 0 : 6);
+    for (const s of [-1, 1]) {
+      p.blob([k.neck.x - 2, k.neck.y + 4, k.neck.x - 16 + s * 2, k.neck.y - 6 - flap, k.neck.x - 30 + s * 4, k.neck.y + 2 - flap * 0.5, k.neck.x - 20, k.neck.y + 18, k.neck.x - 6, k.neck.y + 16], s < 0 ? '#6a4a2a' : '#b8743a');
+      p.line([k.neck.x - 8, k.neck.y + 6, k.neck.x - 24 + s * 3, k.neck.y + 2 - flap * 0.5], 1.4, '#3a2410');
+    }
+  },
+  torso(p) {
+    p.blob([-9, 2, 9, 2, 11, -14, 10, -30, -10, -30, -11, -14], '#8a5a2a');
+    p.blob([-10, -12, 10, -12, 12, -20, 10, -30, -10, -30, -12, -20], '#b8743a');
+    p.poly([-4, -26, 4, -26, 6, -16, 0, -12, -6, -16], '#f0e0c0');
+    p.rrect(-10, -5, 20, 5, 1.5, '#3a2410');
+  },
+  head(p, v) {
+    const R = 11;
+    p.circle(0, 0, R, '#b8743a');
+    p.poly([R * 0.5, -R * 0.1, R * 1.9, R * 0.25, R * 0.5, R * 0.6], '#f0c040');
+    p.poly([-R * 0.2, -R * 0.9, R * 0.7, -R * 1.5, R * 0.9, -R * 0.5], '#f0e0c0');
+    eyes(p, v, R * 0.3, -R * 0.1, 2.2, { col: '#ffe14a', pupil: '#3a2410', two: false });
+    p.line([-R * 0.6, -R * 0.5, R * 0.2, -R * 0.7], 1.6, '#3a2410');
+  },
+  weapon(p, v) {
+    const k = v.sk;
+    along(p, k.propBase, k.propAng, () => {
+      p.rrect(-2, -4, 4, 50, 1.5, '#5a3a2a');
+      p.poly([-5, 48, 5, 48, 0, 66], '#e8e2d0');
+      p.rrect(-6, 44, 12, 5, 1.5, '#f0c040');
+      if (v.atk || v.buff) p.glow(0, 56, 26, '#ffd27a', 0.55);
+    });
+  },
+};
+
+export const RIGS = { brannoc, zephyra, orin, gorrum, thistle, jinx, sol, dynamo, morrow, cinder, frost, vex, piper, talon };
 export { shade };

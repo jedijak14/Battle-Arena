@@ -3,6 +3,7 @@ import { Backdrop } from './Backdrop';
 import { TouchControls } from './TouchControls';
 import { input } from '../engine/input';
 import { audio } from '../engine/audio';
+import { announcer } from '../engine/announcer';
 import { getSettings, keyLabel, KB1, KB2, PAD_NINTENDO, PAD_STANDARD, padButtonLabel, resetSettings, subscribeSettings, updateSettings, type KbMap, type PadLayout } from '../engine/settings';
 import { ChevronLeftIcon, SpeakerIcon, MonitorIcon, KeyboardIcon, GamepadIcon, TouchIcon } from './Icons';
 import type { Action } from '../engine/types';
@@ -127,7 +128,12 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               <Slider label="Master volume" value={s.master} onChange={(v) => updateSettings({ master: v })} />
               <Slider label="Music" value={s.music} onChange={(v) => updateSettings({ music: v })} />
               <Slider label="Sound effects" value={s.sfx} onChange={(v) => { updateSettings({ sfx: v }); audio.init(); audio.sfx('hit2'); }} />
-              <div className="flex gap-2"><button className="btn btn-blue !text-xs" onClick={() => { audio.init(); audio.sfx('hit3'); }}>Test heavy hit</button><button className="btn btn-ghost !text-xs" onClick={() => { audio.init(); audio.sfx('parry'); }}>Test parry</button><button className="btn btn-ghost !text-xs" onClick={() => { audio.init(); audio.startMusic(Math.floor(Math.random() * 6)); setTimeout(() => audio.stopMusic(), 4000); }}>Test music</button></div>
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-black/25 px-3 py-2">
+                <span className="text-sm font-bold">Announcer</span>
+                <button className={`btn !px-3 !py-1 text-xs ${s.announcer ? 'btn-green' : 'btn-ghost'}`} onClick={() => { updateSettings({ announcer: !s.announcer }); audio.init(); if (!s.announcer) announcer.say('go'); }}>{s.announcer ? 'ON' : 'OFF'}</button>
+              </div>
+              <Slider label="Announcer volume" value={s.announcerVol} onChange={(v) => updateSettings({ announcerVol: v })} />
+              <div className="flex gap-2"><button className="btn btn-blue !text-xs" onClick={() => { audio.init(); audio.sfx('hit3'); }}>Test heavy hit</button><button className="btn btn-ghost !text-xs" onClick={() => { audio.init(); audio.sfx('parry'); }}>Test parry</button><button className="btn btn-ghost !text-xs" onClick={() => { audio.init(); announcer.say('winner'); announcer.char(0, 1.2); }}>Test announcer</button><button className="btn btn-ghost !text-xs" onClick={() => { audio.init(); audio.startMusic(Math.floor(Math.random() * 6)); setTimeout(() => audio.stopMusic(), 4000); }}>Test music</button></div>
             </div>
           )}
           {tab === 'video' && (
