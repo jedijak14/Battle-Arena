@@ -1,0 +1,29 @@
+import { useEffect, useRef } from 'react';
+import { drawCharPreview, drawStageThumb } from '../engine/render';
+
+interface CharCanvasProps { ci: number; w: number; h: number; anim?: string; moveKey?: string; halo?: string | null; animate?: boolean; scale?: number; className?: string }
+export function CharCanvas({ ci, w, h, anim = 'idle', moveKey = 'jab1', halo = null, animate = true, scale = 1, className }: CharCanvasProps) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!, dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = w * dpr; c.height = h * dpr;
+    const ctx = c.getContext('2d')!;
+    let raf = 0, t = Math.floor(Math.random() * 100);
+    const draw = () => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawCharPreview(ctx, ci, w, h, t, anim, moveKey, halo, scale); };
+    const loop = () => { t++; draw(); raf = requestAnimationFrame(loop); };
+    if (animate) loop(); else draw();
+    return () => cancelAnimationFrame(raf);
+  }, [ci, w, h, anim, moveKey, halo, animate, scale]);
+  return <canvas ref={ref} style={{ width: w, height: h }} className={className} />;
+}
+
+export function StageThumb({ si, w, h, className }: { si: number; w: number; h: number; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!, dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = w * dpr; c.height = h * dpr;
+    const ctx = c.getContext('2d')!; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    try { drawStageThumb(ctx, si, w, h, 30); } catch { /* ignore */ }
+  }, [si, w, h]);
+  return <canvas ref={ref} style={{ width: w, height: h }} className={className} />;
+}

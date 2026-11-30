@@ -1,0 +1,439 @@
+// The roster: ten original fighters. Each has unique stats, rig, normals-kit and four bespoke specials.
+import type { CharDef, Move } from './types';
+import { buildNormals, defaultThrows, H } from './moves';
+import { RIGS } from './rigdefs';
+import { clamp, rnd } from './util';
+import type { Fighter } from './fighter';
+import type { Game, SpawnOpts } from './game';
+
+const stickDir = (f: Fighter, defY = -1): [number, number] => {
+  let x = f.ctl.x, y = f.ctl.y;
+  const m = Math.hypot(x, y);
+  if (m < 0.35) { x = 0; y = defY; } else { x /= m; y /= m; }
+  return [x, y];
+};
+const foes = (f: Fighter, g: Game) => g.fighters.filter((o) => o !== f && o.alive);
+const nearestFoe = (p: { x: number; y: number }, owner: number, g: Game) => {
+  let best: Fighter | null = null, bd = 1e9;
+  for (const o of g.fighters) if (o.idx !== owner && o.alive) { const d = Math.hypot(o.x - p.x, o.y - (p.y + 40)); if (d < bd) { bd = d; best = o; } }
+  return best;
+};
+const air = (f: Fighter) => !f.grounded;
+
+// ============================================================ BRANNOC
+function quake(f: Fighter, g: Game) {
+  g.shake(7); g.dust(f.x, f.y, 1); g.dust(f.x, f.y, -1); g.ring(f.x, f.y - 4, '#ffd27a', 60); g.snd('explode', 0.7);
+  for (const s of [1, -1]) g.spawn(f, { kind: 'wave', dx: 24 * s * f.facing * f.facing, dy: -6, vx: 6.5 * s, r: 14, life: 22, dmg: 6, bkb: 5, ks: 0.5, ang: 62, pierce: true, solidDie: false, col: '#ffd27a', col2: '#8b95a8' });
+}
+const BRANNOC: CharDef = {
+  id: 'brannoc', name: 'Brannoc', title: 'The Iron Bulwark', role: 'Heavy Bruiser', color: '#c0394a',
+  blurb: 'A veteran knight in battered plate with a rocket-assisted warhammer. Slow, armoured and devastating.',
+  stats: { weight: 128, walk: 2.2, run: 4.4, airSpeed: 2.9, airAccel: 0.16, traction: 0.55, gravity: 0.58, fall: 9.8, fastFall: 14, jump: 12.2, djump: 11, jumps: 1, w: 40, h: 98 },
+  rig: RIGS.brannoc, fx: 'blunt', maxCharge: 60,
+  throws: defaultThrows(1.2),
+  specials: { n: ['Bulwark Stance', 'Plants his feet: super armor and +25% damage for 6s.'], s: ['Rampart Rush', 'Armoured shoulder charge that bulldozes weak hits.'], u: ['Rocket Hammer', 'Hammer jets skyward, multi-hit rising spin.'], d: ['Quake Slam', 'Slams the ground and sends shockwaves both ways.'] },
+  signature: 'Super armor + damage buff stance',
+  ai: { range: 70, zoner: false, grabby: 0.2, recovery: 'up' },
+  ratings: { power: 9, speed: 2, range: 6, weight: 9, air: 2 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 1.3, kbm: 1.1, sp: 1.35, rg: 1.35, fx: 'blunt', trailCol: '#ffd27a' }),
+    nspec: { name: 'Bulwark Stance', startup: 10, active: 24, recovery: 14, pose: 'flex', hits: [], sfx: 'shield', ev: [{ at: 8, fn: (f, g) => { f.armorT = 90; f.buffT = 360; f.dmgMul = 1.25; g.ring(f.x, f.y - 45, '#ffd27a', 80); g.burst(f.x, f.y - 45, '#ffd27a', 18, 5); g.snd('parry'); } }] },
+    sspec: {
+      name: 'Rampart Rush', startup: 10, active: 20, recovery: 22, pose: 'rush', armor: 14, armorFrames: [4, 30], gravMul: 0.35,
+      hits: [H({ bone: 'body', ox: 22, oy: -44, r: 32, from: 10, to: 30, dmg: 11, bkb: 7, ks: 0.9, ang: 40, fx: 'blunt', stop: 3 })],
+      ev: [{ at: 8, fn: (f, g) => { f.vx = 10 * f.facing; g.dust(f.x, f.y, -f.facing); g.snd('heavySwing'); } }],
+      tick: (f, g, mf) => { if (mf >= 8 && mf < 30) { f.vx = 9.6 * f.facing; if (mf % 3 === 0) g.dust(f.x, f.y, -f.facing); } else if (mf >= 30) f.vx *= 0.8; },
+    },
+    uspec: {
+      name: 'Rocket Hammer', startup: 8, active: 26, recovery: 22, pose: 'rise', helpless: true, gravMul: 0.3, airCtrl: 0.6,
+      hits: [H({ bone: 'tip', r: 26, from: 8, to: 31, rehit: 5, dmg: 2.2, bkb: 3, ks: 0, ang: 82, fx: 'fire' }), H({ bone: 'mid', r: 22, from: 8, to: 31, rehit: 5, dmg: 2.2, bkb: 3, ks: 0, ang: 82, fx: 'fire' }), H({ bone: 'tip', r: 30, from: 31, to: 35, dmg: 7, bkb: 7, ks: 0.9, ang: 82, fx: 'fire' })],
+      ev: [{ at: 8, fn: (f, g) => { f.vy = -14; f.grounded = false; g.snd('fire'); g.dust(f.x, f.y, 1); } }],
+      tick: (f, g, mf) => { if (mf > 8 && mf < 30) { f.vy = Math.min(f.vy, -11 + (mf - 8) * 0.18); g.burst(f.x, f.y + 4, '#ff9a3a', 1, 3, 4, 90); } },
+    },
+    dspec: {
+      name: 'Quake Slam', startup: 20, active: 6, recovery: 26, pose: 'slam', gravMul: 1.6,
+      hits: [H({ bone: 'tip', r: 32, from: 20, to: 26, dmg: 13, bkb: 7, ks: 1, ang: 75, fx: 'blunt', stop: 4 })],
+      ev: [{ at: 20, fn: (f, g) => { if (f.grounded) quake(f, g); } }],
+      tick: (f, _g, mf) => { if (air(f) && mf >= 8) f.vy = Math.max(f.vy, 13); },
+      onLand: (f, g) => { quake(f, g); f.setMf(27); },
+    },
+  },
+};
+
+// ============================================================ ZEPHYRA
+const ZEPHYRA: CharDef = {
+  id: 'zephyra', name: 'Zephyra', title: 'Gale Dancer', role: 'Rushdown Assassin', color: '#2bc4b4',
+  blurb: 'A scarf-trailing ninja who lives on the wind. Blistering speed, three jumps, paper-thin defence.',
+  stats: { weight: 82, walk: 3.2, run: 7.2, airSpeed: 4.2, airAccel: 0.28, traction: 0.6, gravity: 0.52, fall: 9.6, fastFall: 15, jump: 13.2, djump: 12, jumps: 2, w: 28, h: 92 },
+  rig: RIGS.zephyra, fx: 'slash', maxCharge: 60, throws: defaultThrows(0.85),
+  specials: { n: ['Gale Kunai', 'Fan of three wind-spun kunai.'], s: ['Crosswind Dash', 'Invulnerable dash-through slash.'], u: ['Cyclone Ascent', 'Spinning multi-hit rise with steering.'], d: ['Mirage Step', 'Counter: vanishes, reappears behind the attacker and slashes.'] },
+  signature: 'Triple jump + invulnerable dashes + teleport counter',
+  ai: { range: 55, zoner: false, grabby: 0.1, recovery: 'up' },
+  ratings: { power: 4, speed: 10, range: 4, weight: 3, air: 9 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 0.8, kbm: 0.85, sp: 0.72, rg: 0.85, fx: 'slash', trailCol: '#7affea' }),
+    nspec: {
+      name: 'Gale Kunai', startup: 9, active: 2, recovery: 14, pose: 'cast', hits: [], sfx: 'proj',
+      ev: [{ at: 9, fn: (f, g) => { for (const a of [-0.14, 0, 0.14]) g.spawn(f, { kind: 'kunai', dx: 28, dy: -48, vx: 13 * Math.cos(a), vy: 13 * Math.sin(a) + (air(f) ? 1.5 : 0), r: 8, life: 55, dmg: 3, bkb: 3, ks: 0.15, ang: 28, grav: 0.04, fx: 'slash', col: '#7affea', col2: '#ffffff' }); g.snd('proj'); } }],
+    },
+    sspec: {
+      name: 'Crosswind Dash', startup: 6, active: 14, recovery: 16, pose: 'rush', invuln: [3, 12], gravMul: 0.1,
+      hits: [H({ bone: 'body', ox: 12, oy: -42, r: 26, from: 8, to: 20, dmg: 7, bkb: 5, ks: 0.6, ang: 45, fx: 'wind' })],
+      ev: [{ at: 5, fn: (f, g) => { f.vx = 19 * f.facing; f.vy *= 0.2; g.snd('warp'); } }],
+      tick: (f, g, mf) => { if (mf >= 5 && mf < 14) { f.vx = 19 * f.facing; f.vy = Math.min(f.vy, 0.5); g.afterimage(f, '#7affea'); } else if (mf >= 14) f.vx *= 0.72; },
+    },
+    uspec: {
+      name: 'Cyclone Ascent', startup: 5, active: 30, recovery: 14, pose: 'twirl', airCtrl: 1.5, gravMul: 0.2,
+      hits: [H({ bone: 'body', oy: -46, r: 34, from: 5, to: 34, rehit: 5, dmg: 1.8, bkb: 2, ks: 0, ang: 82, fx: 'wind' }), H({ bone: 'body', oy: -46, r: 36, from: 34, to: 37, dmg: 4, bkb: 7, ks: 0.7, ang: 82, fx: 'wind' })],
+      ev: [{ at: 5, fn: (f, g) => { f.vy = -12.5; f.grounded = false; g.snd('djump'); g.ring(f.x, f.y - 10, '#7affea', 50); } }],
+      tick: (f, g, mf) => { if (mf > 5 && mf < 26) f.vy = Math.min(f.vy, -11.4 + (mf - 5) * 0.12); if (mf % 4 === 0) g.burst(f.x, f.y - 20, '#bffff6', 2, 3, 3, 14); },
+    },
+    dspec: {
+      name: 'Mirage Step', startup: 19, active: 6, recovery: 14, pose: 'guard', pose2: 'swingLow',
+      counter: {
+        from: 3, to: 18, strike: 19, whiff: 31,
+        onTrigger: (f, g, att) => { g.burst(f.x, f.y - 40, '#7affea', 22, 6); g.snd('warp'); if (att) { f.x = att.x - att.facing * 52; f.y = att.y; f.facing = att.facing; f.vx = 0; f.vy = 0; } g.burst(f.x, f.y - 40, '#7affea', 22, 6); g.afterimage(f, '#7affea'); },
+      },
+      hits: [H({ bone: 'tip', r: 30, from: 19, to: 25, dmg: 9, bkb: 6, ks: 0.8, ang: 48, fx: 'slash', stop: 4 }), H({ bone: 'mid', r: 26, from: 19, to: 25, dmg: 9, bkb: 6, ks: 0.8, ang: 48, fx: 'slash', stop: 4 })],
+    },
+  },
+};
+
+// ============================================================ ORIN
+const ORIN: CharDef = {
+  id: 'orin', name: 'Orin', title: 'Archmage of Embers', role: 'Zoner / Mage', color: '#5c63d8',
+  blurb: 'A floaty wizard whose staff hurls chargeable arcane bolts, drifting orbs and rune traps.',
+  stats: { weight: 78, walk: 2.4, run: 4.6, airSpeed: 3.6, airAccel: 0.24, traction: 0.5, gravity: 0.38, fall: 6.6, fastFall: 11, jump: 11.8, djump: 10.8, jumps: 2, w: 30, h: 100 },
+  rig: RIGS.orin, fx: 'magic', maxCharge: 60, throws: defaultThrows(0.8),
+  specials: { n: ['Arcane Bolt', 'Hold special to charge a growing bolt.'], s: ['Orb Wave', 'Slow piercing orb that shreds shields.'], u: ['Blink', 'Teleport in any direction, invulnerable.'], d: ['Rune Mine', 'Lay up to two proximity runes.'] },
+  signature: 'Chargeable projectile + trap runes + teleport',
+  ai: { range: 260, zoner: true, grabby: 0, projSpecial: 'nspec', recovery: 'teleport' },
+  ratings: { power: 5, speed: 4, range: 10, weight: 2, air: 7 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 0.85, kbm: 0.9, sp: 1.1, rg: 1.1, fx: 'magic', trailCol: '#7ef0ff' }),
+    nspec: {
+      name: 'Arcane Bolt', startup: 14, active: 2, recovery: 16, pose: 'cast', hits: [], chargeAt: 8, chargeBtn: 'special', maxCharge: 50, sfx: 'magic',
+      ev: [{ at: 14, fn: (f, g) => { const c = f.charge / 50; g.spawn(f, { kind: 'orb', dx: 40, dy: -62, vx: 8 + c * 4, vy: 0, r: 10 + c * 10, scale: 1 + c * 1.1, life: 90, dmg: 5 + c * 9, bkb: 4 + c * 3, ks: 0.3 + c * 0.6, ang: 30, fx: 'magic', col: '#7ef0ff', col2: '#ffffff' }); g.snd('magic'); } }],
+    },
+    sspec: {
+      name: 'Orb Wave', startup: 16, active: 2, recovery: 20, pose: 'cast', hits: [], sfx: 'magic',
+      ev: [{ at: 16, fn: (f, g) => { g.spawn(f, { kind: 'orb2', dx: 44, dy: -58, vx: 2.6, r: 28, scale: 1.8, life: 90, pierce: true, rehit: 7, dmg: 1.6, bkb: 2.5, ks: 0, ang: 60, fx: 'magic', col: '#9a8cff', col2: '#e8e2ff' }); g.snd('magic'); } }],
+    },
+    uspec: {
+      name: 'Blink', startup: 10, active: 2, recovery: 20, pose: 'castUp', helpless: true, invuln: [2, 18], hits: [], sfx: 'warp',
+      ev: [{ at: 8, fn: (f, g) => { const [dx, dy] = stickDir(f); g.burst(f.x, f.y - 45, '#7ef0ff', 20, 6); g.ring(f.x, f.y - 45, '#7ef0ff', 50); f.x = clamp(f.x + dx * 175, g.stage.blast.l + 60, g.stage.blast.r - 60); f.y = clamp(f.y + dy * 175, g.stage.blast.t + 80, g.stage.blast.b - 60); if (dx !== 0) f.facing = dx > 0 ? 1 : -1; f.vx = dx * 2; f.vy = dy < 0 ? -2 : 0; f.grounded = false; f.hideT = 4; g.burst(f.x, f.y - 45, '#7ef0ff', 20, 6); g.ring(f.x, f.y - 45, '#7ef0ff', 50); g.snd('warp'); } }],
+    },
+    dspec: {
+      name: 'Rune Mine', startup: 16, active: 2, recovery: 18, pose: 'cast', hits: [],
+      ev: [{ at: 16, fn: (f, g) => {
+        const mine = g.projs.filter((p) => p.kind === 'rune' && p.owner === f.idx);
+        if (mine.length >= 2) mine[0].dead = true;
+        g.spawn(f, { kind: 'rune', dx: 46, dy: -4, vx: 0, r: 20, life: 800, armed: false, dmg: 11, bkb: 6, ks: 0.9, ang: 80, fx: 'magic', col: '#9a8cff', col2: '#7ef0ff', solidDie: false, reflectable: false, hp: 0, data: { passive: 1 },
+          tick: (p, gg) => {
+            if (p.armed) return;
+            if (p.age < 24) return;
+            const t = nearestFoe(p, p.owner, gg);
+            if (t && Math.abs(t.x - p.x) < 52 && Math.abs(t.y - p.y) < 70) { p.armed = true; p.r = 54; p.life = Math.min(p.life, 5); p.data.passive = 0; p.hitMap = {}; gg.burst(p.x, p.y, '#9a8cff', 28, 8); gg.ring(p.x, p.y, '#9a8cff', 80); gg.shake(5); gg.snd('explode', 0.6); }
+          },
+        }); g.snd('magic');
+      } }],
+    },
+  },
+};
+
+// ============================================================ GORRUM
+const GORRUM: CharDef = {
+  id: 'gorrum', name: 'Gorrum', title: 'Mountain Awakened', role: 'Grappler / Super-heavy', color: '#d9772a',
+  blurb: 'A living slab of stone with a molten core. Ponderous, huge, and impossible to stop once he gets his hands on you.',
+  stats: { weight: 150, walk: 2.0, run: 3.8, airSpeed: 2.4, airAccel: 0.12, traction: 0.7, gravity: 0.62, fall: 10.5, fastFall: 14.5, jump: 11.5, djump: 10, jumps: 1, w: 56, h: 90 },
+  rig: RIGS.gorrum, fx: 'blunt', maxCharge: 60, throws: defaultThrows(1.35),
+  specials: { n: ['Boulder Chuck', 'Rips up a bouncing boulder and hurls it.'], s: ['Seismic Grip', 'Unblockable command grab and ground-slam.'], u: ['Rock Rocket', 'Curls into a stone drill and rockets upward.'], d: ['Granite Guard', 'Counter: stone eruption retaliates.'] },
+  signature: 'Command grab + counter + extreme weight',
+  ai: { range: 55, zoner: false, grabby: 0.6, recovery: 'up' },
+  ratings: { power: 10, speed: 1, range: 4, weight: 10, air: 1 },
+  moves: {
+    ...buildNormals({ style: 'fist', pw: 1.35, kbm: 1.15, sp: 1.4, rg: 1.3, fx: 'blunt', trailCol: '#ffb347' }),
+    nspec: {
+      name: 'Boulder Chuck', startup: 26, active: 2, recovery: 20, pose: 'swingHigh', hits: [], sfx: 'heavySwing',
+      ev: [{ at: 26, fn: (f, g) => { g.spawn(f, { kind: 'boulder', dx: 38, dy: -78, vx: 6.5, vy: -4, grav: 0.3, r: 22, scale: 1.2, life: 140, dmg: 12, bkb: 6, ks: 0.9, ang: 40, fx: 'blunt', solidDie: false, data: { bounces: 2 }, col: '#8f897f', col2: '#5d8a4a' }); g.shake(3); g.snd('heavySwing'); } }],
+    },
+    sspec: {
+      name: 'Seismic Grip', ground: true, startup: 12, active: 4, recovery: 26, pose: 'grab',
+      hits: [H({ bone: 'hand', r: 24, from: 12, to: 16, grab: true, dmg: 0 }), H({ bone: 'body', ox: 36, oy: -44, r: 24, from: 12, to: 16, grab: true, dmg: 0 })],
+      autoThrow: { after: 24, dmg: 14, bkb: 7, ks: 1.0, ang: 52 },
+    },
+    uspec: {
+      name: 'Rock Rocket', startup: 10, active: 28, recovery: 20, pose: 'twirl', helpless: true, gravMul: 0.3, airCtrl: 0.6,
+      hits: [H({ bone: 'body', oy: -40, r: 38, from: 10, to: 37, rehit: 6, dmg: 2.5, bkb: 3, ks: 0, ang: 84, fx: 'blunt' }), H({ bone: 'body', oy: -40, r: 40, from: 37, to: 39, dmg: 8, bkb: 7, ks: 1, ang: 80, fx: 'blunt' })],
+      ev: [{ at: 10, fn: (f, g) => { f.vy = -11.5; f.grounded = false; g.dust(f.x, f.y, 1); g.dust(f.x, f.y, -1); g.snd('explode', 0.5); } }],
+      tick: (f, g, mf) => { if (mf > 10 && mf < 36) { f.vy = Math.min(f.vy, -10 + (mf - 10) * 0.16); if (mf % 3 === 0) g.burst(f.x, f.y, '#8f897f', 2, 3, 5, 24); } },
+    },
+    dspec: {
+      name: 'Granite Guard', startup: 29, active: 7, recovery: 24, pose: 'guard', pose2: 'slam', armor: 6, armorFrames: [0, 28],
+      counter: {
+        from: 4, to: 28, strike: 29, whiff: 47,
+        onTrigger: (f, g) => { g.shake(8); g.ring(f.x, f.y - 40, '#ff8a2a', 90); g.burst(f.x, f.y - 20, '#8f897f', 26, 7, 6, 30); g.snd('explode', 0.8); },
+      },
+      hits: [H({ bone: 'body', ox: 40, oy: -34, r: 52, from: 29, to: 36, dmg: 15, bkb: 8, ks: 1.1, ang: 62, fx: 'blunt', stop: 6 })],
+    },
+  },
+};
+
+// ============================================================ THISTLE
+const THISTLE: CharDef = {
+  id: 'thistle', name: 'Thistle', title: 'Sprout of the Grove', role: 'Summoner / Trapper', color: '#e86b9a',
+  blurb: 'A tiny druid in a flower hat who fights through sentries, vines and drifting spores. Light as a petal.',
+  stats: { weight: 70, walk: 2.5, run: 5.0, airSpeed: 3.5, airAccel: 0.25, traction: 0.55, gravity: 0.36, fall: 6.0, fastFall: 10.5, jump: 11.5, djump: 10.5, jumps: 2, w: 28, h: 80 },
+  rig: RIGS.thistle, fx: 'nature', maxCharge: 60, throws: defaultThrows(0.75),
+  specials: { n: ['Sprout Sentry', 'Plants a turret that fires seeds at foes (destructible).'], s: ['Briar Whip', 'Long-reach thorny vine.'], u: ['Petal Parasol', 'Floating glide with a hit-box canopy.'], d: ['Spore Cloud', 'Lingering healing cloud that chips enemies.'] },
+  signature: 'Autonomous summons + traps + glide recovery',
+  ai: { range: 150, zoner: true, grabby: 0, projSpecial: 'nspec', recovery: 'up' },
+  ratings: { power: 3, speed: 5, range: 8, weight: 1, air: 8 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 0.8, kbm: 0.85, sp: 0.9, rg: 0.95, fx: 'nature', trailCol: '#b8ff7a' }),
+    nspec: {
+      name: 'Sprout Sentry', startup: 20, active: 2, recovery: 18, pose: 'sweep', hits: [],
+      ev: [{ at: 20, fn: (f, g) => {
+        const old = g.projs.filter((p) => p.kind === 'sentry' && p.owner === f.idx); if (old.length >= 1) old[0].dead = true;
+        g.dust(f.x + f.facing * 50, f.y, 1);
+        g.spawn(f, { kind: 'sentry', dx: 52, dy: -2, vx: 0, r: 20, life: 640, hp: 16, dmg: 0, bkb: 0, ks: 0, ang: 0, col: '#8ee06a', col2: '#f58fb4', solidDie: false, reflectable: false, data: { passive: 1, cd: 40 },
+          tick: (p, gg) => {
+            p.data.cd--; if (p.data.cd > 0) return;
+            const t = nearestFoe(p, p.owner, gg);
+            if (t && Math.hypot(t.x - p.x, t.y - 40 - p.y) < 380) {
+              const dx = t.x - p.x, dy = (t.y - 45) - (p.y - 30), m = Math.hypot(dx, dy) || 1;
+              gg.spawnRaw(p.owner, { kind: 'seed', x: p.x + (dx > 0 ? 12 : -12), y: p.y - 30, vx: (dx / m) * 8.5, vy: (dy / m) * 8.5 - 0.5, r: 7, life: 60, grav: 0.1, dmg: 4, bkb: 3.5, ks: 0.25, ang: 40, fx: 'nature', col: '#c8ff7a', col2: '#4f9a4a', face: dx > 0 ? 1 : -1 });
+              gg.snd('proj', 0.5); p.data.cd = 70; p.data.fire = 8;
+            }
+          } });
+        g.snd('magic');
+      } }],
+    },
+    sspec: {
+      name: 'Briar Whip', startup: 12, active: 8, recovery: 20, pose: 'swingLow', hits: [],
+      ev: [{ at: 12, fn: (f, g) => {
+        g.spawn(f, { kind: 'whip', dx: 20, dy: -34, vx: 0, r: 17, life: 9, follow: true, pierce: true, dmg: 8, bkb: 5, ks: 0.65, ang: 36, fx: 'nature', col: '#4f9a4a', col2: '#b8ff7a', solidDie: false, reflectable: false, data: { passive: 0 },
+          tick: (p, gg) => { const o = gg.fighters[p.owner]; const len = 40 + Math.min(1, p.age / 4) * 95; p.x = o.x + o.facing * len; p.y = o.y - 34 + Math.sin(p.age * 0.9) * 2; p.face = o.facing; p.data.len = len; } });
+        g.snd('swing');
+      } }],
+    },
+    uspec: {
+      name: 'Petal Parasol', startup: 8, active: 52, recovery: 14, pose: 'castUp', airCtrl: 1.4, gravMul: 0.2,
+      hits: [H({ bone: 'head', oy: -14, r: 28, from: 8, to: 34, rehit: 8, dmg: 2, bkb: 3, ks: 0.1, ang: 82, fx: 'nature' })],
+      ev: [{ at: 8, fn: (f, g) => { f.vy = -10.5; f.grounded = false; g.snd('djump'); g.ring(f.x, f.y - 20, '#f58fb4', 50); } }],
+      tick: (f, g, mf) => { if (mf > 22 && mf < 58) f.vy = Math.min(f.vy, 1.3); if (mf > 8 && mf % 3 === 0) g.burst(f.x, f.y - 70, '#f58fb4', 1, 2, 4, 40, true); },
+    },
+    dspec: {
+      name: 'Spore Cloud', startup: 14, active: 2, recovery: 20, pose: 'sweep', hits: [],
+      ev: [{ at: 14, fn: (f, g) => { g.spawn(f, { kind: 'cloud', dx: 40, dy: -30, vx: 0.35, r: 50, scale: 1.4, life: 210, pierce: true, rehit: 18, dmg: 2.4, bkb: 2, ks: 0, ang: 80, fx: 'nature', col: '#b8ff7a', col2: '#f58fb4', heal: 0.35, solidDie: false, reflectable: false }); g.snd('magic'); } }],
+    },
+  },
+};
+
+// ============================================================ JINX
+const JINX: CharDef = {
+  id: 'jinx', name: 'Jinx', title: 'Harlequin of Chance', role: 'Trickster', color: '#d6298f',
+  blurb: 'A cackling jester whose every move is a gamble: random cards, rolling flips and a mirror trick that turns projectiles around.',
+  stats: { weight: 88, walk: 3.0, run: 6.2, airSpeed: 3.8, airAccel: 0.26, traction: 0.55, gravity: 0.5, fall: 9.0, fastFall: 14.5, jump: 13.0, djump: 11.8, jumps: 1, w: 28, h: 102 },
+  rig: RIGS.jinx, fx: 'magic', maxCharge: 60, throws: defaultThrows(0.9),
+  specials: { n: ['Wild Card', 'Throws a random card: Spade (fast), Heart (steals HP), Diamond (boomerang), Club (heavy).'], s: ['Harlequin Roll', 'Rolling cartwheel with multiple hits.'], u: ['Jack Spring', 'Spring-loaded kick: big vertical launch.'], d: ['Mirror Trick', 'Reflects projectiles back at the sender.'] },
+  signature: 'Random card suits + projectile reflection',
+  ai: { range: 110, zoner: true, grabby: 0.1, projSpecial: 'nspec', recovery: 'up' },
+  ratings: { power: 5, speed: 7, range: 6, weight: 4, air: 6 },
+  moves: {
+    ...buildNormals({ style: 'kick', pw: 0.88, kbm: 0.9, sp: 0.82, rg: 1.0, fx: 'magic', trailCol: '#ff7ad1' }),
+    nspec: {
+      name: 'Wild Card', startup: 11, active: 2, recovery: 14, pose: 'cast', hits: [], sfx: 'proj',
+      ev: [{ at: 11, fn: (f, g) => {
+        const suit = Math.floor(rnd(0, 4));
+        const base: SpawnOpts = { kind: 'card', dx: 30, dy: -56, r: 10, life: 70, fx: 'magic', data: { suit }, col: ['#222', '#ff4a6a', '#ffb02e', '#3ad07a'][suit], col2: '#ffffff' };
+        if (suit === 0) g.spawn(f, { ...base, vx: 15, dmg: 5, bkb: 4, ks: 0.4, ang: 28, life: 55 });
+        else if (suit === 1) g.spawn(f, { ...base, vx: 10, dmg: 4, bkb: 3.5, ks: 0.3, ang: 40, heal: 0.8 });
+        else if (suit === 2) g.spawn(f, { ...base, vx: 11, life: 100, dmg: 5, bkb: 4, ks: 0.35, ang: 40, pierce: true, tick: (p) => { if (p.age === 22) { p.vx = -p.vx; p.hitMap = {}; } } });
+        else g.spawn(f, { ...base, vx: 6, r: 17, scale: 1.7, dmg: 11, bkb: 6.5, ks: 0.9, ang: 38 });
+        g.snd('proj');
+      } }],
+    },
+    sspec: {
+      name: 'Harlequin Roll', startup: 8, active: 24, recovery: 18, pose: 'flip', gravMul: 0.4,
+      hits: [H({ bone: 'body', oy: -38, r: 27, from: 8, to: 30, rehit: 8, dmg: 3.5, bkb: 3, ks: 0.3, ang: 50, fx: 'magic' }), H({ bone: 'body', ox: 8, oy: -38, r: 28, from: 30, to: 33, dmg: 5, bkb: 6, ks: 0.8, ang: 45, fx: 'magic' })],
+      ev: [{ at: 6, fn: (f, g) => { f.vx = 8.5 * f.facing; g.snd('djump'); g.dust(f.x, f.y, -f.facing); } }],
+      tick: (f, _g, mf) => { if (mf >= 6 && mf < 32) f.vx = 8.2 * f.facing; else if (mf >= 32) f.vx *= 0.8; },
+    },
+    uspec: {
+      name: 'Jack Spring', startup: 12, active: 14, recovery: 24, pose: 'kickU', helpless: false, airCtrl: 0.8,
+      hits: [H({ bone: 'foot', r: 22, from: 12, to: 26, dmg: 9, bkb: 6, ks: 0.8, ang: 86, fx: 'magic', stop: 3 })],
+      ev: [{ at: 12, fn: (f, g) => { f.vy = -16; f.grounded = false; g.snd('bounce'); g.ring(f.x, f.y, '#ffd23a', 50); g.burst(f.x, f.y, '#ffd23a', 14, 5); } }],
+      tick: (f, g, mf) => { if (mf > 12 && mf < 26) { f.vy = Math.min(f.vy, -10); if (mf % 3 === 0) g.burst(f.x, f.y, '#ff7ad1', 1, 2, 3, 14); } },
+    },
+    dspec: {
+      name: 'Mirror Trick', startup: 4, active: 22, recovery: 14, pose: 'guard',
+      hits: [H({ bone: 'body', oy: -42, r: 46, from: 4, to: 9, dmg: 3, bkb: 4, ks: 0.2, ang: 60, fx: 'magic' })],
+      ev: [{ at: 4, fn: (f, g) => { f.reflectT = 28; g.ring(f.x, f.y - 45, '#c0f0ff', 62); g.snd('parry'); } }],
+    },
+  },
+};
+
+// ============================================================ SOL
+const SOL: CharDef = {
+  id: 'sol', name: 'Sol', title: 'Dawnblade Knight', role: 'Balanced Swordfighter', color: '#f2a33a',
+  blurb: 'A radiant knight with a sun-forged longsword. Fundamentally sound: great range, a beam, a counter and a phoenix recovery.',
+  stats: { weight: 100, walk: 2.8, run: 5.4, airSpeed: 3.4, airAccel: 0.22, traction: 0.55, gravity: 0.52, fall: 9.0, fastFall: 14, jump: 12.6, djump: 11.5, jumps: 1, w: 32, h: 96 },
+  rig: RIGS.sol, fx: 'fire', maxCharge: 60, throws: defaultThrows(1),
+  specials: { n: ['Sunbeam', 'Fires a crescent of solar fire.'], s: ['Flare Thrust', 'Lunging flame thrust.'], u: ['Phoenix Rise', 'Flaming multi-hit rising slash.'], d: ['Riposte', 'Counter: parries and slashes back hard.'] },
+  signature: 'Well-rounded kit with sword range',
+  ai: { range: 85, zoner: false, grabby: 0.15, projSpecial: 'nspec', recovery: 'up' },
+  ratings: { power: 6, speed: 5, range: 8, weight: 5, air: 5 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 1.0, kbm: 1.0, sp: 1.0, rg: 1.15, fx: 'fire', trailCol: '#ffd25a' }),
+    nspec: {
+      name: 'Sunbeam', startup: 14, active: 2, recovery: 16, pose: 'swingLow', hits: [], sfx: 'fire',
+      ev: [{ at: 14, fn: (f, g) => { g.spawn(f, { kind: 'sunwave', dx: 52, dy: -42, vx: 9.5, r: 24, scale: 1.3, life: 30, dmg: 7, bkb: 4.5, ks: 0.5, ang: 40, fx: 'fire', col: '#ffb02e', col2: '#fff2a0' }); g.snd('fire'); } }],
+    },
+    sspec: {
+      name: 'Flare Thrust', startup: 11, active: 6, recovery: 24, pose: 'punch', gravMul: 0.5,
+      hits: [H({ bone: 'tip', r: 18, from: 11, to: 17, dmg: 9, bkb: 5.5, ks: 0.7, ang: 40, fx: 'fire', stop: 3 }), H({ bone: 'mid', r: 16, from: 11, to: 17, dmg: 9, bkb: 5.5, ks: 0.7, ang: 40, fx: 'fire', stop: 3 })],
+      ev: [{ at: 9, fn: (f, g) => { f.vx = 10 * f.facing; g.snd('fire'); g.dust(f.x, f.y, -f.facing); } }],
+      tick: (f, _g, mf) => { if (mf >= 9 && mf < 17) f.vx = 8 * f.facing; else if (mf >= 17) f.vx *= 0.8; },
+    },
+    uspec: {
+      name: 'Phoenix Rise', startup: 6, active: 26, recovery: 18, pose: 'rise', helpless: true, gravMul: 0.25, airCtrl: 0.7,
+      hits: [H({ bone: 'tip', r: 28, from: 6, to: 30, rehit: 7, dmg: 2.5, bkb: 3, ks: 0.05, ang: 82, fx: 'fire' }), H({ bone: 'body', oy: -44, r: 26, from: 6, to: 30, rehit: 7, dmg: 2.5, bkb: 3, ks: 0.05, ang: 82, fx: 'fire' }), H({ bone: 'tip', r: 30, from: 30, to: 33, dmg: 6, bkb: 7, ks: 0.85, ang: 82, fx: 'fire' })],
+      ev: [{ at: 6, fn: (f, g) => { f.vy = -13.5; f.vx = 2 * f.facing; f.grounded = false; g.snd('fire'); g.ring(f.x, f.y - 20, '#ffb02e', 60); } }],
+      tick: (f, g, mf) => { if (mf > 6 && mf < 30) { f.vy = Math.min(f.vy, -11.5 + (mf - 6) * 0.2); g.burst(f.x, f.y - 10, '#ffb02e', 2, 3, 5, 22); } },
+    },
+    dspec: {
+      name: 'Riposte', startup: 22, active: 6, recovery: 18, pose: 'guard', pose2: 'swingHigh',
+      counter: { from: 3, to: 21, strike: 22, whiff: 36, onTrigger: (f, g) => { g.ring(f.x, f.y - 45, '#ffd25a', 80); g.burst(f.x, f.y - 45, '#ffd25a', 24, 7); g.snd('parry'); } },
+      hits: [H({ bone: 'tip', r: 32, from: 22, to: 28, dmg: 14, bkb: 7.5, ks: 1.0, ang: 42, fx: 'fire', stop: 5 }), H({ bone: 'mid', r: 28, from: 22, to: 28, dmg: 14, bkb: 7.5, ks: 1.0, ang: 42, fx: 'fire', stop: 5 })],
+    },
+  },
+};
+
+// ============================================================ DYNAMO
+const DYNAMO: CharDef = {
+  id: 'dynamo', name: 'Dynamo', title: 'Unit 7 Powercell', role: 'Gauge Character', color: '#3bd0e0',
+  blurb: 'A battery-powered robot. Charge his gauge with Overcharge to boost every attack, then fire rocket fists and thruster dives.',
+  stats: { weight: 112, walk: 2.4, run: 4.8, airSpeed: 3.0, airAccel: 0.18, traction: 0.6, gravity: 0.55, fall: 9.4, fastFall: 14, jump: 12.0, djump: 10.8, jumps: 1, w: 38, h: 96 },
+  rig: RIGS.dynamo, fx: 'elec', maxCharge: 60, throws: defaultThrows(1.1),
+  specials: { n: ['Overcharge', 'Hold special to fill the 3-cell gauge: +12% damage per cell, decays slowly.'], s: ['Rocket Fist', 'Fires a boomerang fist that returns.'], u: ['Thruster Boost', 'Jet-powered ascent with steering.'], d: ['Static Field', 'Crackling electric dome that shreds nearby foes.'] },
+  signature: 'Charge gauge buffs all attacks',
+  ai: { range: 90, zoner: false, grabby: 0.2, projSpecial: 'sspec', recovery: 'up' },
+  ratings: { power: 7, speed: 3, range: 5, weight: 7, air: 4 },
+  moves: {
+    ...buildNormals({ style: 'fist', pw: 1.1, kbm: 1.05, sp: 1.15, rg: 1.0, fx: 'elec', trailCol: '#5ef2ff' }),
+    nspec: {
+      name: 'Overcharge', startup: 12, active: 3, recovery: 18, pose: 'flex', chargeAt: 6, chargeBtn: 'special', maxCharge: 90, sfx: 'zap',
+      hits: [H({ bone: 'body', oy: -42, r: 46, from: 12, to: 15, dmg: 3, bkb: 4, ks: 0.2, ang: 70, fx: 'elec' })],
+      tick: (f, g, mf) => { if (mf === 6 && f.charge > 0 && f.charge % 10 === 0) g.snd('charge'); },
+      ev: [{ at: 12, fn: (f, g) => { const add = Math.floor(f.charge / 28); if (add > 0) { f.gauge = Math.min(3, f.gauge + add); f.gaugeT = 600; g.ring(f.x, f.y - 45, '#5ef2ff', 70); g.burst(f.x, f.y - 45, '#5ef2ff', 20, 7); g.snd('zap'); g.shake(3); } } }],
+    },
+    sspec: {
+      name: 'Rocket Fist', startup: 14, active: 2, recovery: 24, pose: 'punch', hits: [], sfx: 'proj',
+      ev: [{ at: 14, fn: (f, g) => {
+        g.spawn(f, { kind: 'fist', dx: 26, dy: -42, vx: 11, r: 15, scale: 1.1, life: 90, pierce: true, dmg: 7 + f.gauge, bkb: 5, ks: 0.7, ang: 35, fx: 'elec', col: '#ffd23a', col2: '#5ef2ff', solidDie: false,
+          tick: (p, gg) => {
+            const o = gg.fighters[p.owner];
+            if (p.age === 24) { p.data.back = 1; p.hitMap = {}; }
+            if (p.data.back) { const dx = o.x - p.x, dy = o.y - 42 - p.y, m = Math.hypot(dx, dy) || 1; p.vx = (dx / m) * 12; p.vy = (dy / m) * 12; p.face = dx > 0 ? 1 : -1; if (m < 24) p.dead = true; }
+            if (p.age % 3 === 0) gg.burst(p.x, p.y, '#5ef2ff', 1, 2, 3, 12);
+          } });
+        g.snd('proj');
+      } }],
+    },
+    uspec: {
+      name: 'Thruster Boost', startup: 10, active: 36, recovery: 14, pose: 'rise', helpless: false, airCtrl: 1.3, gravMul: 0.2,
+      hits: [H({ bone: 'foot', oy: 6, r: 22, from: 10, to: 46, rehit: 6, dmg: 1.8, bkb: 2.5, ks: 0, ang: -80, fx: 'fire' })],
+      ev: [{ at: 10, fn: (f, g) => { f.vy = -8; f.grounded = false; g.snd('fire'); } }],
+      tick: (f, g, mf) => { if (mf >= 10 && mf < 46) { f.vy = Math.max(-10.5, f.vy - 0.9); g.burst(f.x, f.y + 2, '#ffb347', 2, 4, 6, 18); g.burst(f.x, f.y + 2, '#5ef2ff', 1, 3, 4, 14); } },
+    },
+    dspec: {
+      name: 'Static Field', startup: 8, active: 38, recovery: 18, pose: 'flex',
+      hits: [H({ bone: 'body', oy: -42, r: 74, from: 8, to: 44, rehit: 9, dmg: 2, bkb: 3, ks: 0.1, ang: 76, fx: 'elec', pull: 0.3 }), H({ bone: 'body', oy: -42, r: 78, from: 44, to: 46, dmg: 6, bkb: 6, ks: 0.8, ang: 70, fx: 'elec' })],
+      ev: [{ at: 8, fn: (f, g) => { g.ring(f.x, f.y - 42, '#5ef2ff', 74, 30); g.snd('thunder'); } }],
+      tick: (f, g, mf) => { if (mf >= 8 && mf < 46) { if (mf % 9 === 0) { g.snd('zap'); g.ring(f.x, f.y - 42, '#5ef2ff', 74, 12); } g.bolt(f.x, f.y - 42, 74 + (mf % 2) * 4, '#5ef2ff'); } },
+    },
+  },
+};
+
+// ============================================================ MORROW
+const MORROW: CharDef = {
+  id: 'morrow', name: 'Morrow', title: 'Reaper of Lanterns', role: 'Phantom / Disruptor', color: '#7a4fd0',
+  blurb: 'A weightless ghost with a colossal scythe. Three air jumps, homing skulls and a life-draining vortex.',
+  stats: { weight: 74, walk: 2.6, run: 5.0, airSpeed: 3.8, airAccel: 0.27, traction: 0.45, gravity: 0.34, fall: 6.0, fastFall: 10, jump: 11.5, djump: 10.5, jumps: 3, w: 30, h: 98 },
+  rig: RIGS.morrow, fx: 'shadow', maxCharge: 60, throws: defaultThrows(0.9),
+  specials: { n: ['Soul Seeker', 'A skull that flies out, then hunts the nearest foe.'], s: ['Reaping Sweep', 'A full 360 scythe sweep.'], u: ['Spectral Ascent', 'Dissolve into a wisp and fly in any direction.'], d: ['Soul Siphon', 'Vortex drags foes in and heals Morrow.'] },
+  signature: 'Triple air jump, homing skull, life-steal vortex',
+  ai: { range: 120, zoner: false, grabby: 0.1, projSpecial: 'nspec', recovery: 'teleport' },
+  ratings: { power: 5, speed: 6, range: 9, weight: 2, air: 10 },
+  moves: {
+    ...buildNormals({ style: 'weapon', pw: 1.0, kbm: 0.95, sp: 1.1, rg: 1.35, fx: 'shadow', trailCol: '#5ef0d0' }),
+    nspec: {
+      name: 'Soul Seeker', startup: 16, active: 2, recovery: 20, pose: 'cast', hits: [], sfx: 'magic',
+      ev: [{ at: 16, fn: (f, g) => { g.spawn(f, { kind: 'skull', dx: 34, dy: -52, vx: 7.5, r: 15, life: 140, pierce: true, dmg: 6, bkb: 4, ks: 0.5, ang: 40, fx: 'shadow', col: '#5ef0d0', col2: '#ffffff', solidDie: false,
+        tick: (p, gg) => { if (p.age > 22) { const t = nearestFoe(p, p.owner, gg); if (t) { const dx = t.x - p.x, dy = t.y - 45 - p.y, m = Math.hypot(dx, dy) || 1; p.vx += (dx / m * 7.2 - p.vx) * 0.12; p.vy += (dy / m * 7.2 - p.vy) * 0.12; p.face = p.vx >= 0 ? 1 : -1; } } if (p.age % 4 === 0) gg.burst(p.x, p.y, '#5ef0d0', 1, 1.5, 4, 18); } }); g.snd('magic'); } }],
+    },
+    sspec: {
+      name: 'Reaping Sweep', startup: 16, active: 8, recovery: 24, pose: 'spin', gravMul: 0.5,
+      hits: [H({ bone: 'tip', r: 26, from: 16, to: 24, dmg: 11, bkb: 6, ks: 0.9, ang: 40, fx: 'shadow', stop: 3 }), H({ bone: 'mid', r: 24, from: 16, to: 24, dmg: 11, bkb: 6, ks: 0.9, ang: 40, fx: 'shadow', stop: 3 })],
+      ev: [{ at: 16, fn: (f, g) => { f.vx += 3 * f.facing; g.snd('heavySwing'); } }],
+    },
+    uspec: {
+      name: 'Spectral Ascent', startup: 8, active: 22, recovery: 16, pose: 'rise', helpless: true, invuln: [8, 28], gravMul: 0, ghost: true,
+      hits: [H({ bone: 'body', oy: -42, r: 32, from: 24, to: 30, dmg: 6, bkb: 6, ks: 0.7, ang: 80, fx: 'shadow' })],
+      ev: [{ at: 8, fn: (f, g) => { const [dx, dy] = stickDir(f); f.data.dx = dx; f.data.dy = dy; g.burst(f.x, f.y - 40, '#5ef0d0', 18, 6); g.snd('warp'); } }],
+      tick: (f, g, mf) => { if (mf >= 8 && mf < 28) { f.vx = (f.data.dx ?? 0) * 11.5; f.vy = (f.data.dy ?? -1) * 11.5; if (f.data.dx) f.facing = f.data.dx > 0 ? 1 : -1; g.afterimage(f, '#5ef0d0'); } else if (mf >= 28) { f.vx *= 0.4; f.vy *= 0.4; } },
+    } as Move,
+    dspec: {
+      name: 'Soul Siphon', startup: 10, active: 40, recovery: 20, pose: 'flex', gravMul: 0.4,
+      hits: [H({ bone: 'body', oy: -42, r: 80, from: 10, to: 50, rehit: 10, dmg: 1.8, bkb: 1, ks: 0, ang: 90, fx: 'shadow', heal: 0.7, pull: 1.5 }), H({ bone: 'body', oy: -42, r: 82, from: 50, to: 52, dmg: 5, bkb: 6, ks: 0.6, ang: 50, fx: 'shadow' })],
+      ev: [{ at: 10, fn: (f, g) => { g.ring(f.x, f.y - 42, '#7a4fd0', 80, 36); g.snd('magic'); } }],
+      tick: (f, g, mf) => { if (mf >= 10 && mf < 50 && mf % 3 === 0) { const a = Math.random() * 6.28; g.burst(f.x + Math.cos(a) * 80, f.y - 42 + Math.sin(a) * 80, '#5ef0d0', 1, 0, 4, 14); g.pullFx(f.x, f.y - 42, 80, '#7a4fd0'); } },
+    },
+  },
+};
+
+// ============================================================ CINDER
+function meteorBoom(f: Fighter, g: Game) {
+  g.spawn(f, { kind: 'blast', dx: 0, dy: -10, vx: 0, r: 56, scale: 1.6, life: 7, pierce: true, dmg: 10, bkb: 6, ks: 0.9, ang: 72, fx: 'fire', col: '#ffb02e', col2: '#ff5a1a', solidDie: false, reflectable: false });
+  g.shake(8); g.ring(f.x, f.y - 6, '#ffb02e', 90); g.burst(f.x, f.y - 6, '#ff9a3a', 30, 9, 6, 34); g.snd('explode');
+}
+const CINDER: CharDef = {
+  id: 'cinder', name: 'Cinder', title: 'Ashwing Drake', role: 'Aerial Brawler', color: '#f2602a',
+  blurb: 'A young drake with ember-tipped tail and wings that grant three flaps. Breathes fire, spins, and crashes down like a meteor.',
+  stats: { weight: 106, walk: 2.6, run: 5.0, airSpeed: 3.4, airAccel: 0.2, traction: 0.55, gravity: 0.46, fall: 8.2, fastFall: 12.5, jump: 12.0, djump: 11.2, jumps: 3, w: 36, h: 88 },
+  rig: RIGS.cinder, fx: 'fire', maxCharge: 60, throws: defaultThrows(1.05),
+  specials: { n: ['Ember Breath', 'Sustained cone of flame.'], s: ['Tail Spin', 'Spinning tail sweeps both sides.'], u: ['Wing Burst', 'Two powerful flaps skyward.'], d: ['Meteor Dive', 'Hops, then dives diagonally with a fiery crash.'] },
+  signature: 'Triple flap + fire stream + meteor dive',
+  ai: { range: 80, zoner: false, grabby: 0.15, projSpecial: 'nspec', recovery: 'up' },
+  ratings: { power: 7, speed: 5, range: 5, weight: 6, air: 8 },
+  moves: {
+    ...buildNormals({ style: 'kick', pw: 1.05, kbm: 1.0, sp: 0.95, rg: 1.05, fx: 'fire', trailCol: '#ffb347' }),
+    nspec: {
+      name: 'Ember Breath', startup: 12, active: 26, recovery: 18, pose: 'cast', hits: [], sfx: 'fire',
+      tick: (f, g, mf) => { if (mf >= 12 && mf < 38) { if (mf % 3 === 0) g.spawn(f, { kind: 'flame', dx: 34, dy: -48, vx: 6.5 + rnd(0, 1.5), vy: rnd(-0.7, 0.7) + (air(f) ? 0.4 : 0), grav: -0.01, r: 12, scale: 1, life: 22, dmg: 1.6, bkb: 2.6, ks: 0.08, ang: 28, fx: 'fire', col: '#ffb02e', col2: '#ff5a1a', solidDie: true });
+        if (mf % 9 === 0) g.snd('fire'); } },
+    },
+    sspec: {
+      name: 'Tail Spin', startup: 10, active: 22, recovery: 20, pose: 'spinLow', gravMul: 0.5,
+      hits: [H({ bone: 'body', ox: 46, oy: -24, r: 24, from: 10, to: 30, rehit: 7, dmg: 3, bkb: 4, ks: 0.3, ang: 40, fx: 'fire' }), H({ bone: 'body', ox: -46, oy: -24, r: 24, from: 10, to: 30, rehit: 7, dmg: 3, bkb: 4, ks: 0.3, ang: 140, fx: 'fire' }), H({ bone: 'body', ox: 50, oy: -24, r: 26, from: 30, to: 32, dmg: 5, bkb: 6, ks: 0.8, ang: 40, fx: 'fire' }), H({ bone: 'body', ox: -50, oy: -24, r: 26, from: 30, to: 32, dmg: 5, bkb: 6, ks: 0.8, ang: 140, fx: 'fire' })],
+      ev: [{ at: 10, fn: (f, g) => { g.snd('heavySwing'); g.ring(f.x, f.y - 24, '#ffb347', 60, 14); } }],
+    },
+    uspec: {
+      name: 'Wing Burst', startup: 6, active: 40, recovery: 16, pose: 'rise', helpless: false, airCtrl: 1.2, gravMul: 0.25,
+      hits: [H({ bone: 'body', ox: -10, oy: -42, r: 38, from: 6, to: 46, rehit: 8, dmg: 2.2, bkb: 3, ks: 0.1, ang: 82, fx: 'fire' })],
+      ev: [{ at: 6, fn: (f, g) => { f.vy = -11.5; f.grounded = false; g.snd('djump'); g.ring(f.x, f.y - 30, '#ffb347', 60); } }, { at: 26, fn: (f, g) => { f.vy = -11; g.snd('djump'); g.ring(f.x, f.y - 30, '#ffb347', 60); g.burst(f.x, f.y - 30, '#ff9a3a', 10, 5); } }],
+      tick: (f, g, mf) => { if (mf > 6 && mf < 20) f.vy = Math.min(f.vy, -9.5 + (mf - 6) * 0.4); if (mf > 26 && mf < 40) f.vy = Math.min(f.vy, -9.4 + (mf - 26) * 0.4); if (mf % 4 === 0) g.burst(f.x - 8, f.y - 40, '#ffb347', 1, 2, 4, 16); },
+    },
+    dspec: {
+      name: 'Meteor Dive', startup: 18, active: 40, recovery: 18, pose: 'dive', gravMul: 0,
+      hits: [H({ bone: 'body', oy: -34, r: 36, from: 18, to: 58, dmg: 12, bkb: 6.5, ks: 0.9, ang: -42, fx: 'fire', stop: 4 })],
+      ev: [{ at: 4, fn: (f, g) => { if (f.grounded) { f.vy = -9; f.grounded = false; g.dust(f.x, f.y, 1); } g.snd('fire'); } }, { at: 18, fn: (f, g) => { f.vx = 7.5 * f.facing; f.vy = 14; g.snd('heavySwing'); } }],
+      tick: (f, g, mf) => { if (mf >= 18 && mf < 58 && !f.grounded) { f.vx = 7.5 * f.facing; f.vy = 14; g.burst(f.x, f.y - 30, '#ff9a3a', 2, 2, 7, 20); } else if (mf < 18) { f.vy = Math.min(f.vy + 0.2, 2); f.vx *= 0.9; } },
+      onLand: (f, g) => { meteorBoom(f, g); f.setMf(58); },
+    },
+  },
+};
+
+export const ROSTER: CharDef[] = [SOL, BRANNOC, ZEPHYRA, ORIN, GORRUM, THISTLE, JINX, DYNAMO, MORROW, CINDER];
+export { foes };

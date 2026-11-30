@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from 'react';
+import { Backdrop } from './Backdrop';
+import { GameLogo } from './GameLogo';
+import { CharCanvas } from './CanvasViews';
+import { ROSTER } from '../engine/characters';
+import { audio } from '../engine/audio';
+import { SwordsIcon, TimerIcon, TargetIcon, GearIcon, QuestionIcon, FilmIcon, ChevronRightIcon, XIcon, KeyboardIcon, GamepadIcon, TouchIcon, BoltIcon } from './Icons';
+import type { MatchConfig } from '../engine/types';
+
+interface Props { onStart: (mode: MatchConfig['mode']) => void; onSettings: () => void; onIntro: () => void }
+
+const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 1);
+const SHOW_MOVES = ['fsmash', 'uspec', 'sspec', 'dspec'];
+
+export function TitleScreen({ onStart, onSettings, onIntro }: Props) {
+  const [phase, setPhase] = useState<'splash' | 'menu'>('splash');
+  const [help, setHelp] = useState(false);
+  const [showcase, setShowcase] = useState(() => Math.floor(Math.random() * ROSTER.length));
+  const firstItem = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => { const t = setInterval(() => setShowcase((s) => (s + 1) % ROSTER.length), 4000); return () => clearInterval(t); }, []);
+
+  const press = () => {
+    audio.init(); audio.sfx('go'); audio.startMusic(4);
+    setPhase('menu');
+    setTimeout(() => firstItem.current?.focus({ preventScroll: true }), 80);
+  };
+
+  // Splash: any key / tap / click starts (gamepad A works via menu nav focus).
+  useEffect(() => {
+    if (phase !== 'splash') return;
+    const onKey = (e: KeyboardEvent) => { if (e.repeat) return; e.preventDefault(); press(); };
+    const onPtr = () => press();
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPtr);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onPtr); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  const go = (m: MatchConfig['mode']) => { audio.init(); audio.sfx('confirm'); onStart(m); };
+  const ch = ROSTER[showcase];
+
+  if (phase === 'splash') {
+    return (
+      <div className="absolute inset-0">
+        <Backdrop hue={showcase * 24} />
+        <button className="absolute inset-0 z-10 flex cursor-pointer flex-col items-center justify-center gap-8 bg-transparent px-4" onClick={press} aria-label="Start">
+          <div className="anim-slam text-[17vw] sm:text-7xl md:text-8xl xl:text-9xl"><GameLogo tag="Platform Fighter" /></div>
+          <div className="press-pulse font-ui text-xl font-bold uppercase tracking-[0.42em] text-amber-200 sm:text-2xl" style={{ textShadow: '0 2px 0 #16121f, 0 0 24px rgba(255,180,60,.5)' }}>
+            {isTouch ? 'Tap to Start' : 'Press Start'}
+          </div>
+          <div className="absolute bottom-5 left-0 right-0 flex items-center justify-center gap-5 text-white/40">
+            <span className="flex items-center gap-1.5 font-ui text-xs font-bold uppercase tracking-widest"><KeyboardIcon size={16} /> Keyboard</span>
+            <span className="flex items-center gap-1.5 font-ui text-xs font-bold uppercase tracking-widest"><GamepadIcon size={16} /> Gamepad</span>
+            <span className="flex items-center gap-1.5 font-ui text-xs font-bold uppercase tracking-widest"><TouchIcon size={16} /> Touch</span>
+          </div>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="absolute inset-0">
+      <Backdrop hue={showcase * 24} />
+
+      {/* character showcase — faint backdrop on phones, full panel on desktop */}
+      <div className="pointer-events-none absolute inset-y-0 right-0 flex w-[62%] items-end justify-center opacity-25 lg:relative lg:inset-auto lg:float-right lg:h-full lg:w-[48%] lg:opacity-100">
+        <div className="rays" style={{ width: '46rem', height: '46rem', bottom: '-8rem', left: '50%', marginLeft: '-23rem', ['--ray-col' as string]: `${ch.color}2e` }} />
+        <div key={showcase} className="pop relative mb-[9vh] flex flex-col items-center">
+          <div style={{ animation: 'floaty 5.5s ease-in-out infinite' }}>
+            <CharCanvas ci={showcase} w={330} h={440} anim="attack" moveKey={SHOW_MOVES[showcase % SHOW_MOVES.length]} halo={ch.color} scale={1.06} />
+          </div>
+          <div className="plate -mt-4 hidden px-6 py-2 text-center lg:block" style={{ background: `linear-gradient(180deg, ${ch.color}, color-mix(in srgb, ${ch.color} 55%, #16121f))` }}>
+            <div>
+              <div className="font-display text-2xl italic leading-none text-white" style={{ textShadow: '0 2px 0 #16121f' }}>{ch.name.toUpperCase()}</div>
+              <div className="font-ui text-xs font-bold uppercase tracking-[0.28em] text-white/85">{ch.role}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* menu column */}
+      <div className="scroll-y relative z-10 flex h-full flex-col justify-center gap-6 px-5 pt-6 pb-16 sm:px-10 lg:w-[52%] lg:pl-[6vw]">
+        <div className="anim-rise text-6xl sm:text-7xl xl:text-8xl"><GameLogo /></div>
+
+        <nav className="grid max-w-md gap-3">
+          <button ref={firstItem} className="mitem anim-rise" style={{ ['--mi-col' as string]: '#ffc93a', animationDelay: '60ms' }} onClick={() => go('stock')}>
+            <span className="mitem-in">
+              <span className="mi-icon"><SwordsIcon size={24} /></span>
+              <span><span className="mi-title block text-2xl sm:text-3xl">Versus</span><span className="mi-sub block text-xs">Stock battle · last fighter standing</span></span>
+              <ChevronRightIcon className="mi-arrow" size={22} />
+            </span>
+          </button>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#35d0ff', animationDelay: '120ms' }} onClick={() => go('time')}>
+            <span className="mitem-in">
+              <span className="mi-icon"><TimerIcon size={24} /></span>
+              <span><span className="mi-title block text-2xl sm:text-3xl">Time Battle</span><span className="mi-sub block text-xs">Most KOs before the clock hits zero</span></span>
+              <ChevronRightIcon className="mi-arrow" size={22} />
+            </span>
+          </button>
+          <button className="mitem anim-rise" style={{ ['--mi-col' as string]: '#4ade80', animationDelay: '180ms' }} onClick={() => go('training')}>
+            <span className="mitem-in">
+              <span className="mi-icon"><TargetIcon size={24} /></span>
+              <span><span className="mi-title block text-2xl sm:text-3xl">Training</span><span className="mi-sub block text-xs">Lab combos, hitboxes & frame data</span></span>
+              <ChevronRightIcon className="mi-arrow" size={22} />
+            </span>
+          </button>
+
+          <div className="anim-rise mt-1 grid grid-cols-3 gap-2" style={{ animationDelay: '240ms' }}>
+            <button className="mitem mitem-sm" style={{ ['--mi-col' as string]: '#ff8a1f' }} onClick={() => { audio.init(); audio.sfx('select'); onIntro(); }}>
+              <span className="mitem-in"><span className="mi-icon"><FilmIcon size={16} /></span><span className="mi-title text-sm">Intro</span></span>
+            </button>
+            <button className="mitem mitem-sm" style={{ ['--mi-col' as string]: '#b58aff' }} onClick={() => { audio.init(); audio.sfx('select'); onSettings(); }}>
+              <span className="mitem-in"><span className="mi-icon"><GearIcon size={16} /></span><span className="mi-title text-sm">Settings</span></span>
+            </button>
+            <button className="mitem mitem-sm" style={{ ['--mi-col' as string]: '#ff7ad1' }} onClick={() => { audio.init(); audio.sfx('select'); setHelp(true); }}>
+              <span className="mitem-in"><span className="mi-icon"><QuestionIcon size={16} /></span><span className="mi-title text-sm">How to</span></span>
+            </button>
+          </div>
+        </nav>
+
+        <div className="anim-rise flex max-w-md items-center gap-2 text-white/45" style={{ animationDelay: '300ms' }}>
+          <BoltIcon size={14} className="text-amber-400/70" />
+          <span className="font-ui text-[11px] font-bold uppercase tracking-[0.22em]">10 original fighters · 5 hazard stages · up to 4 players</span>
+        </div>
+      </div>
+
+      {/* footer strip */}
+      <div className="absolute bottom-0 left-0 right-0 z-10 flex items-center justify-between border-t-2 border-white/10 bg-black/30 px-4 py-2 backdrop-blur-[2px]">
+        <span className="font-ui text-[11px] font-bold uppercase tracking-[0.24em] text-white/40">Aether Brawl · Ver 1.0</span>
+        <span className="hidden items-center gap-4 text-white/40 sm:flex">
+          <span className="flex items-center gap-1.5 font-ui text-[11px] font-bold uppercase tracking-widest"><KeyboardIcon size={14} /> Keyboard</span>
+          <span className="flex items-center gap-1.5 font-ui text-[11px] font-bold uppercase tracking-widest"><GamepadIcon size={14} /> Gamepad</span>
+          <span className="flex items-center gap-1.5 font-ui text-[11px] font-bold uppercase tracking-widest"><TouchIcon size={14} /> Touch</span>
+        </span>
+      </div>
+
+      {help && <HowTo onClose={() => setHelp(false)} />}
+    </div>
+  );
+}
+
+function HowTo({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-3">
+      <div className="panel scroll-y anim-rise max-h-full w-full max-w-4xl p-5 sm:p-7">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="logo-text flex items-center gap-3 text-3xl"><QuestionIcon size={28} className="text-amber-300" /> HOW TO PLAY</h2>
+          <button data-back className="btn btn-red !px-3 !py-2" onClick={onClose} aria-label="Close"><XIcon size={18} /></button>
+        </div>
+        <div className="grid gap-4 text-sm sm:grid-cols-2">
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-amber-300">Goal</h3><p className="text-indigo-100/90">Damage % raises knockback. Launch opponents past any blast zone (top, bottom, left, right) to take a stock. Last fighter standing – or most KOs in Time Battle – wins.</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Keyboard P1</h3><p className="text-indigo-100/90"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Space</kbd> jump · <kbd>J</kbd> attack · <kbd>K</kbd> special · <kbd>L</kbd> shield · <kbd>H</kbd> grab · <kbd>U</kbd> smash modifier · <kbd>F</kbd><kbd>G</kbd><kbd>T</kbd><kbd>V</kbd> c-stick smash/aerials</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Keyboard P2</h3><p className="text-indigo-100/90">Arrows move · <kbd>,</kbd> jump · <kbd>.</kbd> attack · <kbd>/</kbd> special · <kbd>;</kbd> shield · <kbd>'</kbd> grab · <kbd>P</kbd> smash · numpad 8/4/5/6 c-stick. (All rebindable in Settings.)</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Gamepad</h3><p className="text-indigo-100/90">Press <kbd>Start</kbd> on the character screen to join. Left stick/D-pad move · flick the stick for run & smash · right stick = c-stick · A/Cross attack · B/Circle special · X/Square jump · R1 shield · R2 grab · Y/Triangle smash. Layout presets for Xbox, PlayStation & Switch Pro in Settings.</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Touch</h3><p className="text-indigo-100/90">Floating analog stick on the left, Attack / Special / Jump / Shield / Grab / Smash on the right. Flick the stick fast for smash attacks, or hold the Smash button.</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-sky-300">Tech</h3><p className="text-indigo-100/90">Tap shield just before a hit to <b>parry</b>. Press shield + direction to roll / spot-dodge. Press shield in the air to air-dodge. Hold attack on smashes to charge. Press shield just before landing while tumbling to <b>tech</b>. Grab ledges, drop through soft platforms with down, fast-fall with down.</p></div>
+        </div>
+      </div>
+    </div>
+  );
+}
