@@ -32,6 +32,7 @@ class AudioEngine {
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.applyVolumes();
     subscribeSettings(() => this.applyVolumes());
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibility);
   }
   applyVolumes() {
     if (!this.ctx) return;
@@ -111,15 +112,27 @@ class AudioEngine {
   // ---- procedural music ----
   startMusic(track: number) {
     if (!this.ctx) return;
-    if (this.track === track && this.musicTimer !== null) return;
+    if (this.track === track && (this.musicTimer !== null || this.hidden())) return;
     this.stopMusic();
     this.track = track; this.step = 0; this.nextTime = this.ctx.currentTime + 0.12;
-    this.musicTimer = window.setInterval(() => this.schedule(), 80);
+    if (!this.hidden()) this.musicTimer = window.setInterval(() => this.schedule(), 80);
   }
   stopMusic() {
     if (this.musicTimer !== null) { clearInterval(this.musicTimer); this.musicTimer = null; }
     this.track = -1;
   }
+  private hidden() { return typeof document !== 'undefined' && document.hidden === true; }
+  /** Stop burning CPU on music while the tab is in the background, and resync on return
+   * so the scheduler never replays a backlog of notes all at once. */
+  private onVisibility = () => {
+    if (!this.ctx) return;
+    if (this.hidden()) {
+      if (this.musicTimer !== null) { clearInterval(this.musicTimer); this.musicTimer = null; }
+    } else if (this.track >= 0 && this.musicTimer === null) {
+      this.nextTime = this.ctx.currentTime + 0.08;
+      this.musicTimer = window.setInterval(() => this.schedule(), 80);
+    }
+  };
 
   // One music voice: ADSR envelope, optional lowpass warmth, vibrato, detuned chorus
   // pair and a send into the shared delay. Much smoother than the old bare beeps.
@@ -176,9 +189,14 @@ class AudioEngine {
   schedule() {
     const c = this.ctx; if (!c) return;
     const tr = TRACKS[this.track % TRACKS.length];
+    if (!tr) return;
     const spb = 60 / tr.bpm / 2; // eighth notes
     const f = (semi: number) => 440 * Math.pow(2, (semi - 69) / 12);
-    while (this.nextTime < c.currentTime + 0.35) {
+    // Background tabs throttle the timer: without this resync the loop below would fire
+    // hundreds of oscillators at once (CPU spike + a burst of noise) every time it woke up.
+    if (this.nextTime < c.currentTime - 0.25) this.nextTime = c.currentTime + 0.06;
+    let guard = 0;
+    while (this.nextTime < c.currentTime + 0.35 && guard++ < 24) {
       const s = this.step, d = this.nextTime - c.currentTime;
       const bar = Math.floor(s / 8) % tr.prog.length; // one chord per measure
       const chord = tr.prog[bar], triad = tr.chords[bar], st = s % 8;

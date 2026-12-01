@@ -556,6 +556,11 @@ assert(true, 'announcer degrades silently without audio');
     assert(freqs.length > 20 && freqs.every((f) => f > 20 && f < 2200), `track ${tr} schedules valid in-range notes (${freqs.length})`);
   }
   assert(true, 'track 7 (Lifelight-inspired opening) schedules valid notes');
+  // Perf: a throttled/backgrounded timer must resync, not dump a backlog of oscillators.
+  audio.track = 0; audio.step = 0; audio.ctx.currentTime = 100; audio.nextTime = 0;
+  freqs.length = 0;
+  audio.schedule();
+  assert(freqs.length < 60 && audio.nextTime > 99.9, `music scheduler resyncs after a stall (${freqs.length} notes, not a backlog)`);
   audio.ctx = saved.ctx; audio.master = saved.master; audio.sfxBus = saved.sfx; audio.musicBus = saved.music;
   audio.musicDelay = saved.delay; audio.track = saved.track; audio.step = saved.step; audio.nextTime = saved.next;
 }
@@ -612,6 +617,24 @@ assert(Painter.shade === true, 'portraits always render cel-shaded');
     drawCharPreview(pctx, ci, 100, 130, 12, 'idle', 'jab1', ROSTER[ci].color, 1, 0);
   }
   assert(true, `all ${ROSTER.length} full-body portraits + previews render (real character art)`);
+  // Perf: the HUD calls drawPortrait every frame for every fighter — it must blit a cached
+  // bitmap instead of re-rendering a full cel-shaded rig each time.
+  {
+    const origCreate = document.createElement.bind(document);
+    let baked = 0;
+    document.createElement = (tag, ...rest) => { if (String(tag).toLowerCase() === 'canvas') baked++; return origCreate(tag, ...rest); };
+    let blits = 0;
+    const bctx = new Proxy(makeCtx({ width: 200, height: 200 }), {
+      get(t, p) { if (p === 'drawImage') return () => { blits++; }; return t[p]; },
+      set(t, p, v) { t[p] = v; return true; },
+    });
+    drawPortrait(bctx, 5, 40, 40, 30, '#abcdef', 0);
+    const afterFirst = baked, blitsFirst = blits;
+    for (let i = 0; i < 30; i++) drawPortrait(bctx, 5, 40, 40, 30, '#abcdef', 0); // 30 HUD frames
+    document.createElement = origCreate;
+    assert(afterFirst > 0 && baked === afterFirst, 'portrait baked once, then cached (no per-frame re-render)');
+    assert(blits === blitsFirst + 30, 'repeat portraits blit the cached bitmap');
+  }
   const { STAGE_DEFS: SD } = await server.ssrLoadModule('/src/engine/stages.ts');
   for (let si = 0; si < SD.length; si++) drawStageThumb(pctx, si, 260, 150, 30);
   assert(true, `all ${SD.length} stage thumbnails render (real stage screenshots)`);

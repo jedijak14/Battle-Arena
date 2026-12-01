@@ -136,7 +136,7 @@ button:focus, [data-nav]:focus { outline: 3px solid var(--gold); outline-offset:
   75% { transform: scale(1.04); }
   100% { transform: scale(1) rotate(0); opacity: 1; }
 }
-@keyframes rayspin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes rayspin { from { transform: rotate(0deg) translateZ(0); } to { transform: rotate(360deg) translateZ(0); } }
 @keyframes presspulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 @keyframes emberup {
   0% { transform: translateY(0) translateX(0) scale(1); opacity: 0; }
@@ -159,10 +159,14 @@ button:focus, [data-nav]:focus { outline: 3px solid var(--gold); outline-offset:
 /* Reduce motion: stop looping decorative animation (entrance anims keep their end state) */
 .reduce-motion .rays, .reduce-motion .press-pulse { animation: none !important; }
 .reduce-motion [style*="floaty"] { animation: none !important; }
+.reduce-motion [style*="emberup"] { animation: none !important; opacity: 0 !important; }
 .anim-fade { animation: fadein 0.4s ease-out both; }
 .press-pulse { animation: presspulse 1.5s ease-in-out infinite; }
 
-/* rays disc (sunburst) — used behind showcase + winner */
+/* rays disc (sunburst) — used behind showcase + winner.
+   Perf: this is a huge masked conic gradient. Without layer promotion the browser
+   re-rasterises the whole disc + mask on every animation frame, which pins a CPU core
+   on menus. will-change/translateZ bake it into one compositor texture that just spins. */
 .rays {
   position: absolute; border-radius: 50%;
   background: repeating-conic-gradient(from 0deg, var(--ray-col, rgba(255, 201, 58, 0.16)) 0deg 9deg, transparent 9deg 24deg);
@@ -170,7 +174,15 @@ button:focus, [data-nav]:focus { outline: 3px solid var(--gold); outline-offset:
   -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%);
   animation: rayspin 26s linear infinite;
   pointer-events: none;
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  contain: paint;
 }
+/* Low-FX mode (Settings → Graphics: Low) drops the purely decorative layers entirely. */
+.lowfx .rays, .lowfx .bg-halftone, .lowfx .bg-stripes { display: none !important; }
+.lowfx [style*="emberup"] { display: none !important; }
+.lowfx [style*="floaty"] { animation: none !important; }
 
 /* shine sweep for banners */
 .shine { position: relative; overflow: hidden; }

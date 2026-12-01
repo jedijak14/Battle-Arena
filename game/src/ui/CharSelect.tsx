@@ -49,7 +49,16 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
       ]
     : slots;
 
-  useEffect(() => { const t = setInterval(() => setPads(input.pads()), 600); return () => clearInterval(t); }, []);
+  // Only re-render when the connected pads actually change (this polled into state every
+  // 600ms, reconciling the whole 33-tile mosaic even with no controller plugged in).
+  useEffect(() => {
+    let prev = '';
+    const t = setInterval(() => {
+      const list = input.pads(), key = list.map((p) => p.index + p.layout).join(',');
+      if (key !== prev) { prev = key; setPads(list); }
+    }, 600);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => { announcer.say('choose', 0, true); }, []);
   const previewChar = hover ?? eff[active]?.char ?? 0;
   useEffect(() => { setSeq(0); const t = setInterval(() => setSeq((s) => (s + 1) % SEQ.length), 2300); return () => clearInterval(t); }, [previewChar]);
@@ -58,8 +67,12 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
   // controllers join with Start (local play only)
   useEffect(() => {
     if (online) return;
-    let raf = 0;
-    const loop = () => {
+    let raf = 0, lastPoll = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      // ~10Hz is instant-feeling for "press Start to join" and stops a 60fps poll loop.
+      if (now - lastPoll < 100 || (typeof document !== 'undefined' && document.hidden)) return;
+      lastPoll = now;
       for (const idx of input.newPadPress()) {
         const dev = 'pad' + idx;
         if (slots.some((s, i) => i < visible && s.kind === 'human' && s.device === dev)) continue;
@@ -72,7 +85,6 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
         const info = input.pads().find((p) => p.index === idx);
         setToast(`${info?.layout ?? 'Gamepad'} controller ${idx + 1} joined as P${slot + 1} (${padButtonLabel(padLayout(info?.id ?? ''), 0)} = attack)`); setTimeout(() => setToast(''), 3500);
       }
-      raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);

@@ -5,14 +5,30 @@ interface CharCanvasProps { ci: number; w: number; h: number; anim?: string; mov
 export function CharCanvas({ ci, w, h, anim = 'idle', moveKey = 'jab1', halo = null, animate = true, scale = 1, costume = 0, className }: CharCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const c = ref.current!, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const c = ref.current!, dpr = Math.min(1.5, window.devicePixelRatio || 1); // previews don't need 2×
     c.width = w * dpr; c.height = h * dpr;
     const ctx = c.getContext('2d')!;
-    let raf = 0, t = Math.floor(Math.random() * 100);
+    let raf = 0, t = Math.floor(Math.random() * 100), lastDraw = 0;
+    // Skip work while the canvas is offscreen / display:none (the dossier panel is hidden
+    // on small screens) or the tab is backgrounded — it used to repaint regardless.
+    let onScreen = true;
     const draw = () => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawCharPreview(ctx, ci, w, h, t, anim, moveKey, halo, scale, costume); };
-    const loop = () => { t++; draw(); raf = requestAnimationFrame(loop); };
-    if (animate) loop(); else draw();
-    return () => cancelAnimationFrame(raf);
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (!onScreen || (typeof document !== 'undefined' && document.hidden)) return;
+      if (now - lastDraw < 32) return; // ~30fps is plenty for an idle/attack preview
+      lastDraw = now; t++; draw();
+    };
+    draw();
+    let io: IntersectionObserver | null = null;
+    if (animate) {
+      if (typeof IntersectionObserver !== 'undefined') {
+        io = new IntersectionObserver((es) => { onScreen = es.some((e) => e.isIntersecting); }, { threshold: 0 });
+        io.observe(c);
+      }
+      raf = requestAnimationFrame(loop);
+    }
+    return () => { cancelAnimationFrame(raf); io?.disconnect(); };
   }, [ci, w, h, anim, moveKey, halo, animate, scale, costume]);
   return <canvas ref={ref} style={{ width: w, height: h }} className={className} />;
 }

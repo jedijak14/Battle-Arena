@@ -59,7 +59,7 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart, netRole }: Props) {
     const padStart: Record<number, boolean> = {};
     const resize = () => {
       const w = wrap.current!, dpr = Math.min(2, window.devicePixelRatio || 1);
-      const q = getSettings().quality, s = q === 'low' ? 0.7 : 1;
+      const s = game.q === 0 ? 0.7 : 1; // follows the live (possibly auto-reduced) quality
       canvas.width = Math.max(2, Math.floor(w.clientWidth * dpr * s)); canvas.height = Math.max(2, Math.floor(w.clientHeight * dpr * s));
       canvas.style.width = w.clientWidth + 'px'; canvas.style.height = w.clientHeight + 'px';
       setPortrait(window.innerHeight > window.innerWidth);
@@ -75,7 +75,7 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart, netRole }: Props) {
       }
     };
     window.addEventListener('keydown', onKey);
-    let frame = 0;
+    let frame = 0, slowSince = 0, fastSince = 0, lastPausedDraw = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(100, now - last); last = now;
@@ -100,7 +100,23 @@ export function MatchScreen({ cfg, onEnd, onQuit, onRestart, netRole }: Props) {
         lastAnn.current = at; announcer.announce(at);
         if (at === 'SURGE!') { const sf = game.fighters.find((f) => f.moveKey === 'surge' && f.state === 'attack'); if (sf) announcer.char(ROSTER.indexOf(sf.char)); }
       }
-      fpsN++; if (now - fpsT > 500) { fps = Math.round((fpsN * 1000) / (now - fpsT)); fpsN = 0; fpsT = now; }
+      fpsN++; if (now - fpsT > 500) {
+        fps = Math.round((fpsN * 1000) / (now - fpsT)); fpsN = 0; fpsT = now;
+        // Auto performance guard: if the machine can't hold framerate, step quality down
+        // (fewer particles, no cel-shading, 0.7× resolution) instead of grinding forever.
+        const sq = getSettings().quality, targetQ = sq === 'high' ? 2 : sq === 'medium' ? 1 : 0;
+        if (fps < 42 && game.q > 0) {
+          if (!slowSince) slowSince = now;
+          else if (now - slowSince > 1800) { game.q--; slowSince = 0; fastSince = 0; resize(); }
+        } else slowSince = 0;
+        if (fps > 57 && game.q < targetQ) {
+          if (!fastSince) fastSince = now;
+          else if (now - fastSince > 8000) { game.q++; fastSince = 0; resize(); }
+        } else fastSince = 0;
+      }
+      // A paused local match is a frozen scene — don't repaint it 60× a second.
+      if (pausedRef.current && !netRole && now - lastPausedDraw < 100) return;
+      lastPausedDraw = now;
       const dpr = canvas.width / (wrap.current?.clientWidth || canvas.width);
       renderGame(ctx, game, canvas.width, canvas.height, dpr, getSettings().showFps ? fps : 0);
     };

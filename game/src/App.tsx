@@ -44,8 +44,10 @@ export default function App() {
   const [netMatchKey, setNetMatchKey] = useState(0);
   useEffect(() => { if (ol.phase === 'vs') setNetMatchKey((k) => k + 1); }, [ol.phase]);
   const [reduceMotion, setReduceMotion] = useState(getSettings().reduceMotion);
-  useEffect(() => subscribeSettings(() => setReduceMotion(getSettings().reduceMotion)), []);
-  const rootCls = `fixed inset-0 overflow-hidden bg-[#0b0820] ${reduceMotion ? 'reduce-motion' : ''}`;
+  const [lowFx, setLowFx] = useState(getSettings().quality === 'low');
+  useEffect(() => subscribeSettings(() => { setReduceMotion(getSettings().reduceMotion); setLowFx(getSettings().quality === 'low'); }), []);
+  // lowfx drops the decorative animated layers (sunburst/embers/halftone) on weak machines
+  const rootCls = `fixed inset-0 overflow-hidden bg-[#0b0820] ${reduceMotion ? 'reduce-motion' : ''} ${lowFx ? 'lowfx' : ''}`;
 
   const netSlots: PlayerSlot[] = [
     { kind: 'human', device: onlineDevice, char: ol.myChar, level: 2, name: 'P1', costume: ol.myCostume },

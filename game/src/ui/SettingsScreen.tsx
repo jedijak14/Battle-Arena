@@ -57,12 +57,21 @@ function GamepadTab() {
   const [live, setLive] = useState<{ pressed: number[]; ax: number[] }>({ pressed: [], ax: [0, 0, 0, 0] });
   const lastBtn = useRef(0);
   useEffect(() => {
-    let raf = 0, armed = false;
-    const loop = () => {
+    let raf = 0, armed = false, lastPoll = 0, prevKey = '';
+    const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      // Poll at ~15Hz and only re-render when something actually changed — this used to
+      // setState on every animation frame, re-rendering the whole settings tab 60×/sec.
+      if (now - lastPoll < 66) return;
+      lastPoll = now;
       const list = input.pads(); if (list.length !== pads.length) setPads(list);
       const p = list[0] ? input.pad(list[0].index) : null;
-      if (p) { const pr = p.buttons.map((b, i) => (b.pressed ? i : -1)).filter((i) => i >= 0); setLive({ pressed: pr, ax: Array.from(p.axes).slice(0, 4) }); }
+      if (p) {
+        const pr = p.buttons.map((b, i) => (b.pressed ? i : -1)).filter((i) => i >= 0);
+        const ax = Array.from(p.axes).slice(0, 4).map((v) => Math.round(v * 20) / 20);
+        const key = pr.join(',') + '|' + ax.join(',');
+        if (key !== prevKey) { prevKey = key; setLive({ pressed: pr, ax }); }
+      }
       if (listen) {
         const b = input.firstPadButton();
         if (b === null) armed = true;

@@ -21,7 +21,11 @@ export function Confetti({ colors, count = 130 }: { colors: string[]; count?: nu
     }));
     let t = 0;
     const loop = () => {
+      // Celebrate for a while, then stop — this used to animate forever on the results
+      // screen, keeping a core busy while the player just reads the scoreboard.
+      if (t > 12) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); return; }
       raf = requestAnimationFrame(loop); t += 0.016;
+      if (typeof document !== 'undefined' && document.hidden) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
       for (const p of pieces) {
         p.y += p.vy / Math.max(1, H); p.x += (p.vx + Math.sin(t * 2.2 + p.ph) * 0.5) / Math.max(1, W);

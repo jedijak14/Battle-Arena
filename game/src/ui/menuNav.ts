@@ -43,8 +43,15 @@ function handle(ev: NavEvent) {
 export function useMenuNav(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
-    let raf = 0;
-    const loop = () => { for (const e of input.navEvents()) handle(e.ev); raf = requestAnimationFrame(loop); };
+    let raf = 0, lastPoll = 0;
+    // Gamepad menu nav only needs ~30Hz; keyboard nav is event-driven below. This keeps
+    // idle menus from running a full-rate animation loop just to poll for a controller.
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (now - lastPoll < 33 || (typeof document !== 'undefined' && document.hidden)) return;
+      lastPoll = now;
+      for (const e of input.navEvents()) handle(e.ev);
+    };
     raf = requestAnimationFrame(loop);
     const onKey = (e: KeyboardEvent) => {
       const a = document.activeElement as HTMLElement | null;

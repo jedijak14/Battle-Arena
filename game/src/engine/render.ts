@@ -582,7 +582,8 @@ function pctColor(p: number) {
   return `rgb(${r},${gch},${b})`;
 }
 
-export function drawPortrait(c: CanvasRenderingContext2D, ci: number, cx: number, cy: number, r: number, col: string, costume = 0) {
+/** Paint a portrait directly (uncached). Used to bake the cached bitmaps below. */
+function renderPortrait(c: CanvasRenderingContext2D, ci: number, cx: number, cy: number, r: number, col: string, costume = 0) {
   const f = portraitFighter(ci); f.posePreview('idle', 0);
   const rig = ROSTER[ci].rig;
   Painter.shade = true;
@@ -606,6 +607,38 @@ export function drawPortrait(c: CanvasRenderingContext2D, ci: number, cx: number
   c.translate(0, -(rig.hover ?? 0));
   paintFighter(c, f, 0, null); c.restore();
   c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke();
+}
+
+// Portraits are static (idle pose), but the HUD used to repaint a full cel-shaded rig for
+// every fighter on every frame — dozens of clipped gradients × 4 fighters × 60fps. Bake
+// each (fighter, ring colour, costume) once into an offscreen bitmap and blit it instead.
+const PORTRAIT_PX = 160;
+const portraitBitmaps = new Map<string, HTMLCanvasElement>();
+function portraitBitmap(ci: number, col: string, costume: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || !document.createElement) return null;
+  const key = `${ci}|${col}|${costume}`;
+  const hit = portraitBitmaps.get(key);
+  if (hit) return hit;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = PORTRAIT_PX;
+  const bc = cv.getContext('2d');
+  if (!bc) return null;
+  renderPortrait(bc, ci, PORTRAIT_PX / 2, PORTRAIT_PX / 2, PORTRAIT_PX / 2 - 3, col, costume);
+  if (portraitBitmaps.size >= 72) { const oldest = portraitBitmaps.keys().next().value; if (oldest !== undefined) portraitBitmaps.delete(oldest); }
+  portraitBitmaps.set(key, cv);
+  return cv;
+}
+
+export function drawPortrait(c: CanvasRenderingContext2D, ci: number, cx: number, cy: number, r: number, col: string, costume = 0) {
+  Painter.shade = true;
+  const bm = portraitBitmap(ci, col, costume);
+  if (bm) {
+    // bitmap circle radius is (PORTRAIT_PX/2 - 3); scale so it lands exactly on r
+    const k = r / (PORTRAIT_PX / 2 - 3), s = PORTRAIT_PX * k;
+    c.drawImage(bm, cx - s / 2, cy - s / 2, s, s);
+    return;
+  }
+  renderPortrait(c, ci, cx, cy, r, col, costume);
 }
 
 function drawHud(c: CanvasRenderingContext2D, g: Game, w: number, h: number) {

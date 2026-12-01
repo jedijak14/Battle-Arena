@@ -10,8 +10,8 @@ export function Backdrop({ hue = 0 }: { hue?: number }) {
   const tint2 = `hsl(${(200 + hue) % 360} 90% 60%)`;
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" style={{ background: 'linear-gradient(160deg, #1b1440 0%, #0e0a24 55%, #070512 100%)' }}>
-      {/* sunburst from upper right */}
-      <div className="rays" style={{ width: '130vmax', height: '130vmax', right: '-55vmax', top: '-62vmax', ['--ray-col' as string]: `color-mix(in srgb, ${tint} 14%, transparent)`, animationDuration: '44s' }} />
+      {/* sunburst from upper right — kept modest so the rotating layer stays small */}
+      <div className="rays" style={{ width: '92vmax', height: '92vmax', right: '-40vmax', top: '-46vmax', ['--ray-col' as string]: `color-mix(in srgb, ${tint} 14%, transparent)`, animationDuration: '44s' }} />
       {/* livery bands */}
       <div className="absolute inset-0" style={{ background: `linear-gradient(115deg, transparent 0 62%, color-mix(in srgb, ${tint} 9%, transparent) 62% 72%, transparent 72% 78%, color-mix(in srgb, ${tint2} 7%, transparent) 78% 83%, transparent 83%)` }} />
       <div className="bg-stripes absolute inset-0" />
