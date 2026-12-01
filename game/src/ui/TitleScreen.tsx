@@ -3,10 +3,10 @@ import { Backdrop } from './Backdrop';
 import { GameLogo } from './GameLogo';
 import { CharCanvas } from './CanvasViews';
 import { ROSTER } from '../engine/characters';
-import { selectableIndices, subscribeDlc } from '../engine/secret';
+import { selectableIndices, subscribeDlc, redeemCode, isCodeUnlocked, CODE_LIST } from '../engine/secret';
 import { audio } from '../engine/audio';
 import { announcer } from '../engine/announcer';
-import { SwordsIcon, TimerIcon, TargetIcon, GearIcon, QuestionIcon, FilmIcon, ChevronRightIcon, XIcon, KeyboardIcon, GamepadIcon, TouchIcon, BoltIcon, GlobeIcon, SunIcon } from './Icons';
+import { SwordsIcon, TimerIcon, TargetIcon, GearIcon, QuestionIcon, FilmIcon, ChevronRightIcon, XIcon, KeyboardIcon, GamepadIcon, TouchIcon, BoltIcon, GlobeIcon, SunIcon, KeyIcon, LockIcon, SparkleIcon } from './Icons';
 import { lightPct } from '../engine/adventure';
 import type { MatchConfig } from '../engine/types';
 
@@ -18,6 +18,7 @@ const SHOW_MOVES = ['fsmash', 'uspec', 'sspec', 'dspec'];
 export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventure }: Props) {
   const [phase, setPhase] = useState<'splash' | 'menu'>('splash');
   const [help, setHelp] = useState(false);
+  const [codes, setCodes] = useState(false);
   const [, setDlcTick] = useState(0);
   useEffect(() => subscribeDlc(() => setDlcTick((t) => t + 1)), []);
   const indices = selectableIndices(); // public + unlocked DLC, never the hidden Angel
@@ -135,7 +136,7 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventur
             </span>
           </button>
 
-          <div className="anim-rise mt-1 grid grid-cols-3 gap-2" style={{ animationDelay: '360ms' }}>
+          <div className="anim-rise mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4" style={{ animationDelay: '360ms' }}>
             <button className="mitem mitem-sm" style={{ ['--mi-col' as string]: '#ff8a1f' }} onClick={() => { audio.init(); audio.sfx('select'); onIntro(); }}>
               <span className="mitem-in"><span className="mi-icon"><FilmIcon size={16} /></span><span className="mi-title text-sm">Intro</span></span>
             </button>
@@ -144,6 +145,9 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventur
             </button>
             <button className="mitem mitem-sm" style={{ ['--mi-col' as string]: '#ff7ad1' }} onClick={() => { audio.init(); audio.sfx('select'); setHelp(true); }}>
               <span className="mitem-in"><span className="mi-icon"><QuestionIcon size={16} /></span><span className="mi-title text-sm">How to</span></span>
+            </button>
+            <button className="mitem mitem-sm" style={{ ['--mi-col' as string]: '#ffd23f' }} onClick={() => { audio.init(); audio.sfx('select'); setCodes(true); }}>
+              <span className="mitem-in"><span className="mi-icon"><KeyIcon size={16} /></span><span className="mi-title text-sm">Codes</span></span>
             </button>
           </div>
         </nav>
@@ -165,6 +169,7 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventur
       </div>
 
       {help && <HowTo onClose={() => setHelp(false)} />}
+      {codes && <CodesPanel onClose={() => setCodes(false)} />}
     </div>
   );
 }
@@ -189,8 +194,78 @@ function HowTo({ onClose }: { onClose: () => void }) {
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-fuchsia-300">Costumes & Sudden Death</h3><p className="text-indigo-100/90">Pick one of <b>6 alternate colors</b> per fighter on the select screen (synced online). If a match ends in a tie, it goes to <b>Sudden Death</b>: everyone at 300% with one stock — first KO wins.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-emerald-300">Battlefield Items</h3><p className="text-indigo-100/90">Pickups drop onto the stage during Stock &amp; Time matches (toggle them in Stage &amp; Rules). Walk over one to grab it: <b>❤ Heart</b> heals 30%, <b>⚡ Surge Cell</b> adds +50 surge, <b>» Speed Boot</b> boosts your speed, and <b>★ Star</b> makes you briefly invincible. The CPU grabs them too!</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-amber-300">☀ Valley of Light</h3><p className="text-indigo-100/90">A solo adventure! A shadow has dimmed the valley's <b>13 beacons</b>. Pick your hero, travel the map, and win a battle at each beacon to relight it — the whole valley brightens as you go. Guardians grow tougher toward the <b>Umbral Heart</b>, the final boss. Progress saves automatically, so you can leave and come back anytime. Losing just means try again — the valley believes in you!</p></div>
-          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-yellow-200">✦ Secret &amp; DLC Codes</h3><p className="text-indigo-100/90">Type a code on any menu to unlock fighters: <b>GOD</b> — the Almighty (one-shots every foe; three controls: Morph / Attack / Jump). <b>CONTROL</b> — Norrido the Puppeteer, who possesses foes (their eyes turn black with a red pupil). <b>DEVIL</b> — the Tempter, whose Black Fog forces foes off the stage. <b>NATURE</b> — the Nature Pack: Water, Wind, Fire &amp; Rock. <b>ALL</b> — every DLC fighter, including the guest <b>Agent 47</b> (only obtainable via ALL).</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-fuchsia-300">🎭 Three-Control Fighters</h3><p className="text-indigo-100/90"><b>Norrido</b>: Control / Attack / Jump — seize a foe and drive their body. <b>God</b>: Morph / Attack / Jump. <b>Devil</b>: Dark Burst / Attack / Jump. Try Dark Burst on God and He turns the Black Fog to Light, redeems Devil into an <b>Angel</b>, and forfeits — letting you win.</p></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Redeemable codes and what each one grants. Kept out of How to Play so the codes live in
+// one dedicated place (and can be entered on touch, not just typed on a keyboard).
+const CODE_INFO: Record<string, { label: string; desc: string }> = {
+  GOD: { label: 'The Almighty', desc: 'God — one-shots every foe. Three controls: Morph / Attack / Jump.' },
+  CONTROL: { label: 'The Puppeteer', desc: 'Norrido — possesses foes; their eyes turn black with a red pupil.' },
+  DEVIL: { label: 'The Tempter', desc: 'Devil — his Black Fog forces foes off the stage.' },
+  NATURE: { label: 'Nature Pack', desc: 'Water, Wind, Fire & Rock — four elemental fighters.' },
+  ALL: { label: 'Everything', desc: 'Every DLC fighter, including the guest Agent 47 (only via ALL).' },
+};
+
+function CodesPanel({ onClose }: { onClose: () => void }) {
+  const [val, setVal] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [, setTick] = useState(0);
+  useEffect(() => subscribeDlc(() => setTick((t) => t + 1)), []);
+
+  const submit = () => {
+    const raw = val.trim();
+    if (!raw) return;
+    const r = redeemCode(raw);
+    if (!r) { setMsg({ ok: false, text: `“${raw.toUpperCase()}” isn't a code. Check the list below.` }); audio.sfx('back'); return; }
+    setVal('');
+    if (r.names.length) { setMsg({ ok: true, text: `${r.code} unlocked ${r.names.join(', ')}!` }); audio.sfx('angel'); }
+    else { setMsg({ ok: true, text: `${r.code} — those fighters are already yours.` }); audio.sfx('select'); }
+  };
+
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-3">
+      <div className="panel scroll-y anim-rise max-h-full w-full max-w-2xl p-5 sm:p-7">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="logo-text flex items-center gap-3 text-3xl"><KeyIcon size={28} className="text-amber-300" /> CODES</h2>
+          <button data-back className="btn btn-red !px-3 !py-2" onClick={onClose} aria-label="Close"><XIcon size={18} /></button>
+        </div>
+        <p className="mb-3 text-sm text-indigo-100/90">Enter a secret code to unlock fighters — or just type it on any menu with a keyboard. Unlocks are saved on this device.</p>
+        <div className="mb-1 flex gap-2">
+          <input
+            value={val} onChange={(e) => setVal(e.target.value)} maxLength={12}
+            onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
+            placeholder="ENTER CODE" autoCapitalize="characters" autoComplete="off" spellCheck={false}
+            className="w-full rounded-xl border-[3px] border-[#16121f] bg-black/40 px-4 py-3 text-center font-display text-2xl tracking-[0.25em] text-amber-200 uppercase outline-none placeholder:text-white/20 focus:border-amber-400"
+            aria-label="Secret code"
+          />
+          <button className="btn btn-primary shrink-0" onClick={submit}>Redeem</button>
+        </div>
+        {msg && <p className={`mb-2 text-sm font-bold ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{msg.text}</p>}
+        <div className="mt-3 grid gap-2">
+          {CODE_LIST.map((code) => {
+            const info = CODE_INFO[code];
+            const owned = isCodeUnlocked(code);
+            return (
+              <div key={code} className={`flex items-center gap-3 rounded-xl border-2 p-3 ${owned ? 'border-emerald-400/50 bg-emerald-500/10' : 'border-white/15 bg-black/25'}`}>
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${owned ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/10 text-amber-300'}`}>
+                  {owned ? <SparkleIcon size={18} /> : <LockIcon size={18} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-display text-xl italic tracking-wider text-amber-200">{code}</span>
+                    <span className="font-ui text-[11px] font-bold uppercase tracking-widest text-white/50">{info.label}</span>
+                  </div>
+                  <p className="text-xs text-indigo-100/85">{info.desc}</p>
+                </div>
+                <span className={`shrink-0 font-ui text-[11px] font-bold uppercase tracking-widest ${owned ? 'text-emerald-300' : 'text-white/40'}`}>{owned ? 'Unlocked' : 'Locked'}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

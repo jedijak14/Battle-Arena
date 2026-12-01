@@ -145,6 +145,35 @@ await click(findBtn(/Back/i));
 if (!findBtn(/How to/i)) await key('Enter');
 await click(findBtn(/How to/i));
 assert(/HOW TO PLAY/.test(text()), 'how-to modal');
+assert(!/Secret & DLC Codes/i.test(text()) && !/Type a code on any menu to unlock/i.test(text()), 'codes removed from how-to');
+await click(findBtn(/Close|✕/i) || [...document.querySelectorAll('[data-back]')][0]);
+
+// 6b. Codes section: lists every code with a lock badge and exposes a redeem input. The
+// global "type a code anywhere" listener must NOT fire while typing in the field. This UI
+// pass stays non-mutating (unknown code only) so section 9 still sees a pristine locked
+// roster; the real redeem success path is covered by the redeemCode API test in section 9.
+console.log('▶ codes section');
+if (!findBtn(/^Codes$/i)) await key('Enter');
+await click(findBtn(/^Codes$/i));
+assert(/CODES/.test(text()), 'codes modal opens');
+assert(['GOD', 'CONTROL', 'DEVIL', 'NATURE', 'ALL'].every((c) => text().includes(c)), 'all five codes listed');
+assert(/Locked/.test(text()), 'lock badges shown for un-owned codes');
+{
+  const secret = await server.ssrLoadModule('/src/engine/secret.ts');
+  const field = document.querySelector('input[aria-label="Secret code"]');
+  assert(!!field, 'code input present');
+  // Type CONTROL one key at a time, dispatched at the input (bubbles to the window listener).
+  for (const ch of 'CONTROL') field.dispatchEvent(new w.KeyboardEvent('keydown', { key: ch, bubbles: true }));
+  assert(!secret.isUnlocked('norrido'), 'typing in the code field does not auto-redeem via the global listener');
+  // Unknown code through the Redeem button shows an error and unlocks nothing.
+  const setVal = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+  setVal.call(field, 'ZZZZZ');
+  field.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await tick();
+  await click(findBtn(/Redeem/i));
+  assert(/isn't a code/i.test(text()), 'unknown code shows an error');
+  assert(!secret.isUnlocked('norrido') && !secret.isUnlocked('devil'), 'unknown code unlocks nothing');
+}
 await click(findBtn(/Close|✕/i) || [...document.querySelectorAll('[data-back]')][0]);
 
 // 7. online lobby renders + degrades gracefully without network
@@ -250,7 +279,7 @@ for (let si = 0; si < STAGE_DEFS.length; si++) {
 // 9. roster integrity + new fighter simulation + announcer fallback
 console.log('▶ roster + new fighters + announcer');
 const { ROSTER } = await server.ssrLoadModule('/src/engine/characters.ts');
-const { PUBLIC_COUNT, GOD_INDEX, godUnlocked, unlockGod, isCharUnlocked, selectableIndices, unlockIds, isUnlocked } = await server.ssrLoadModule('/src/engine/secret.ts');
+const { PUBLIC_COUNT, GOD_INDEX, godUnlocked, unlockGod, isCharUnlocked, selectableIndices, unlockIds, isUnlocked, redeemCode, isCodeUnlocked, CODE_LIST } = await server.ssrLoadModule('/src/engine/secret.ts');
 assert(ROSTER.length === 33, 'roster has 24 public + God + 7 DLC + hidden Angel (33)');
 assert(PUBLIC_COUNT === 24 && GOD_INDEX === 24 && ROSTER[24].id === 'god', 'God is the hidden 25th fighter at index 24');
 assert(!godUnlocked(), 'God starts locked');
@@ -270,6 +299,16 @@ unlockGod(); assert(godUnlocked(), 'typing the code unlocks God');
   const sel = selectableIndices();
   assert(sel.length === 32 && !sel.includes(idx('angel')) && sel.includes(idx('agent47')), 'selectable roster = 32 (no hidden Angel)');
   assert(isUnlocked('agent47'), 'isUnlocked reflects the ALL code');
+}
+// Codes panel API: redeemCode is case/space-insensitive, rejects unknown codes, and
+// isCodeUnlocked / CODE_LIST drive the locked/unlocked badges in the Codes section.
+{
+  assert(Array.isArray(CODE_LIST) && ['GOD', 'CONTROL', 'DEVIL', 'NATURE', 'ALL'].every((c) => CODE_LIST.includes(c)), 'CODE_LIST exposes all five redeemable codes');
+  assert(redeemCode('BOGUS') === null && redeemCode('') === null, 'redeemCode rejects unknown / empty codes');
+  const r = redeemCode('  god  ');
+  assert(r && r.code === 'GOD' && Array.isArray(r.names), 'redeemCode normalizes case + whitespace');
+  assert(redeemCode('ALL').names.length === 0, 'redeeming an already-owned code reports no new fighters');
+  assert(isCodeUnlocked('ALL') && isCodeUnlocked('nature') && !isCodeUnlocked('NOPE'), 'isCodeUnlocked reflects ownership (case-insensitive)');
 }
 for (const c of ROSTER) {
   assert(!!c.moves.nspec && !!c.moves.sspec && !!c.moves.uspec && !!c.moves.dspec && !!c.moves.jab1 && !!c.moves.fsmash && !!c.rig, `${c.name} has full moveset + rig`);

@@ -64,22 +64,43 @@ export function unlockIds(ids: string[]): string[] {
 }
 export function unlockGod() { unlockIds(['god']); }
 
+/** Every redeemable code, in display order. */
+export const CODE_LIST = Object.keys(CODES);
+/** True when every fighter a code grants is already unlocked. */
+export function isCodeUnlocked(code: string): boolean {
+  const ids = CODES[code.trim().toUpperCase()];
+  return !!ids && ids.every((id) => unlocked.has(id));
+}
+/** Redeem a code entered in the Codes panel (or any UI). Case/space-insensitive.
+ * Returns null for an unknown code; otherwise the matched code and the fighters it just
+ * unlocked (empty if they were already yours). */
+export function redeemCode(raw: string): { code: string; names: string[] } | null {
+  const code = raw.trim().toUpperCase();
+  const ids = CODES[code];
+  if (!ids) return null;
+  const added = unlockIds(ids);
+  return { code, names: added.map((id) => ROSTER.find((c) => c.id === id)?.name ?? id) };
+}
+
 /** Listen for typed codes. Returns a detach function. Buffers letters only, so it can sit
- * alongside normal menu/game keyboard input. `onUnlock` receives the matched code and the
- * names of the fighters it just unlocked (empty if they were already unlocked). */
+ * alongside normal menu/game keyboard input. Ignores keystrokes aimed at text fields (the
+ * Codes panel input, room-code entry, …) so typing there never double-triggers a redeem.
+ * `onUnlock` receives the matched code and the names of the fighters it just unlocked
+ * (empty if they were already unlocked). */
 export function attachCodes(onUnlock?: (code: string, names: string[]) => void): () => void {
   let buf = '';
   const onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     const k = e.key.toUpperCase();
     if (k.length === 1 && k >= 'A' && k <= 'Z') {
       buf = (buf + k).slice(-MAX_CODE);
       for (const code of CODE_KEYS) {
         if (buf.endsWith(code)) {
           buf = '';
-          const added = unlockIds(CODES[code]);
-          const names = added.map((id) => ROSTER.find((c) => c.id === id)?.name ?? id);
-          onUnlock?.(code, names);
+          const r = redeemCode(code);
+          if (r) onUnlock?.(r.code, r.names);
           break;
         }
       }

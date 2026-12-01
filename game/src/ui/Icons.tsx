@@ -269,6 +269,13 @@ export const LockIcon = (p: IconProps) => (
   </Base>
 );
 
+export const KeyIcon = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx={8} cy={15.5} r={4.5} />
+    <path d="M11.2 12.3 20 3.5m-3.2 3.2 2.7 2.7m-5.9-.1 2.2 2.2" />
+  </Base>
+);
+
 export const SparkleIcon = (p: IconProps) => (
   <Base {...p}>
     <path d="M12 3c.7 3.9 2.1 5.3 6 6-3.9.7-5.3 2.1-6 6-.7-3.9-2.1-5.3-6-6 3.9-.7 5.3-2.1 6-6Z" />
