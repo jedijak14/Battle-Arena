@@ -9,6 +9,7 @@ export interface FView {
   sk: Skel; t: number; vx: number; vy: number; state: string; grounded: boolean;
   hurt: boolean; atk: boolean; blink: boolean; gauge: number; charge: number; buff: boolean;
   sway: number; speed: number; flash: number; counter: boolean;
+  controlled?: boolean; // mind-controlled: pure-black eyes with a red pupil
 }
 
 export class Painter {
@@ -107,6 +108,13 @@ export function eyes(p: Painter, v: FView, x: number, y: number, r: number, o: {
   const c = p.c, gap = o.gap ?? r * 2.4;
   const pts = o.two === false ? [x] : [x, x - gap];
   for (const ex of pts) {
+    if (v.controlled) { // possessed / doomed: pure-black eye with a glowing red pupil
+      c.beginPath(); c.ellipse(ex, y, r, r * 1.25, 0, 0, TAU); c.fillStyle = '#000000'; c.fill();
+      c.lineWidth = 1.2; c.strokeStyle = '#1a0000'; c.stroke();
+      p.dot(ex + r * 0.2, y + r * 0.05, r * 0.5, '#ff1a1a');
+      p.dot(ex + r * 0.2, y + r * 0.05, r * 0.22, '#ff6a6a');
+      continue;
+    }
     if (v.hurt) {
       c.strokeStyle = INK; c.lineWidth = 1.8; c.lineCap = 'round'; c.beginPath();
       c.moveTo(ex - r * 0.8, y - r * 0.9); c.lineTo(ex + r * 0.7, y); c.lineTo(ex - r * 0.8, y + r * 0.9); c.stroke();

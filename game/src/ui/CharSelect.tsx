@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Backdrop } from './Backdrop';
 import { CharCanvas, Portrait } from './CanvasViews';
 import { ROSTER } from '../engine/characters';
-import { PUBLIC_COUNT, godUnlocked, subscribeGod } from '../engine/secret';
+import { selectableIndices, subscribeDlc } from '../engine/secret';
 import { input } from '../engine/input';
 import { audio } from '../engine/audio';
 import { announcer } from '../engine/announcer';
@@ -36,10 +36,10 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
   const [pads, setPads] = useState(() => input.pads());
   const [toast, setToast] = useState('');
   const [picked, setPicked] = useState(false);
-  // God is hidden until the secret code is typed; reveal the tile live once unlocked.
-  const [godOn, setGodOn] = useState(godUnlocked());
-  useEffect(() => subscribeGod(() => setGodOn(true)), []);
-  const roster = godOn ? ROSTER : ROSTER.slice(0, PUBLIC_COUNT);
+  // Secret / DLC fighters stay hidden until their code is typed; reveal tiles live.
+  const [, setDlcTick] = useState(0);
+  useEffect(() => subscribeDlc(() => setDlcTick((t) => t + 1)), []);
+  const indices = selectableIndices(); // ROSTER indices of public + unlocked DLC fighters
 
   // online: characters come from the session; devices still live in slots
   const eff: PlayerSlot[] = online
@@ -109,7 +109,7 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
     setSlots(next);
     for (let k = 1; k < visible; k++) { const n = (active + k) % visible; if (next[n].kind !== 'off' && n > active) { setActive(n); break; } }
   };
-  const random = () => pick(Math.floor(Math.random() * roster.length));
+  const random = () => pick(indices[Math.floor(Math.random() * indices.length)]);
   const setCostume = (i: number) => {
     audio.sfx('select');
     if (online) { online.onPick(eff[0].char, i); return; }
@@ -139,12 +139,13 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
           {/* ---- portrait mosaic (SSBU style) ---- */}
           <div className="scroll-y min-h-0 flex-1 pr-1">
             <div className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(86px, 1fr))' }}>
-              {roster.map((c, i) => {
-                const cursors = eff.map((s, j) => ({ s, j })).filter((o) => o.j < visible && o.s.kind !== 'off' && o.s.char === i);
-                const hovered = hover === i;
+              {indices.map((ci) => {
+                const c = ROSTER[ci];
+                const cursors = eff.map((s, j) => ({ s, j })).filter((o) => o.j < visible && o.s.kind !== 'off' && o.s.char === ci);
+                const hovered = hover === ci;
                 const mine = cursors.some((u) => u.j === active);
                 return (
-                  <button key={c.id} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => pick(i)}
+                  <button key={c.id} onMouseEnter={() => setHover(ci)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(ci)} onBlur={() => setHover(null)} onClick={() => pick(ci)}
                     className="group relative aspect-[1/1.08] overflow-hidden rounded-xl border-[3px] transition-transform duration-100 hover:z-10 hover:scale-[1.06]"
                     style={{
                       borderColor: mine ? PLAYER_COLORS[active] : cursors.length ? PLAYER_COLORS[cursors[0].j] : INK,
@@ -152,7 +153,7 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
                       boxShadow: mine ? `0 0 18px ${PLAYER_COLORS[active]}aa, inset 0 0 0 2px ${PLAYER_COLORS[active]}` : cursors.length ? `0 0 12px ${PLAYER_COLORS[cursors[0].j]}77` : '0 3px 0 rgba(0,0,0,.45)',
                     }}>
                     <div className="flex h-[78%] items-center justify-center pt-1">
-                      <Portrait ci={i} size={74} ring={hovered ? '#ffffff' : c.color} className="max-h-full max-w-full" />
+                      <Portrait ci={ci} size={74} ring={hovered ? '#ffffff' : c.color} className="max-h-full max-w-full" />
                     </div>
                     <div className="absolute inset-x-0 bottom-0 truncate border-t-2 px-1 py-0.5 text-center font-ui text-[11px] font-bold uppercase tracking-wide"
                       style={{ background: `linear-gradient(180deg, ${c.color}, color-mix(in srgb, ${c.color} 60%, ${INK}))`, borderColor: INK, color: '#fff', textShadow: `0 1px 0 ${INK}` }}>
@@ -198,12 +199,25 @@ export function CharSelect({ slots, setSlots, mode, onBack, onNext, online }: Pr
               <div className="text-[11px] font-bold text-indigo-200">Air jumps: <span className="text-white">{ch.stats.jumps}</span> · Weight: <span className="text-white">{ch.stats.weight}</span></div>
             </div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-sky-300">Signature: <span className="normal-case text-white">{ch.signature}</span></div>
-            <div className="rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-200">⚡ Skyforge Surge: <span className="font-normal text-amber-100">fill the meter with damage, then press Shield + Special to unleash a super.</span></div>
-            <div className="grid gap-1">
-              {([['n', 'Neutral'], ['s', 'Side'], ['u', 'Up'], ['d', 'Down']] as const).map(([k, l]) => (
-                <div key={k} className="rounded-lg bg-black/25 px-2 py-1 text-xs"><span className="mr-1 rounded bg-white/15 px-1.5 font-black text-amber-300">{l}</span><b>{ch.specials[k][0]}</b><div className="text-[11px] text-indigo-200/90">{ch.specials[k][1]}</div></div>
-              ))}
-            </div>
+            {ch.controls ? (
+              <>
+                <div className="rounded-lg bg-fuchsia-500/15 px-2 py-1 text-[11px] font-bold text-fuchsia-200">🎭 Three controls only — <span className="font-normal text-fuchsia-100">this fighter uses just the three buttons below (plus the move stick).</span></div>
+                <div className="grid gap-1">
+                  {ch.controls.map(([label, desc]) => (
+                    <div key={label} className="rounded-lg bg-black/25 px-2 py-1 text-xs"><span className="mr-1 rounded bg-fuchsia-400/25 px-1.5 font-black text-fuchsia-200">{label}</span><div className="mt-0.5 text-[11px] text-indigo-200/90">{desc}</div></div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-200">⚡ Skyforge Surge: <span className="font-normal text-amber-100">fill the meter with damage, then press Shield + Special to unleash a super.</span></div>
+                <div className="grid gap-1">
+                  {([['n', 'Neutral'], ['s', 'Side'], ['u', 'Up'], ['d', 'Down']] as const).map(([k, l]) => (
+                    <div key={k} className="rounded-lg bg-black/25 px-2 py-1 text-xs"><span className="mr-1 rounded bg-white/15 px-1.5 font-black text-amber-300">{l}</span><b>{ch.specials[k][0]}</b><div className="text-[11px] text-indigo-200/90">{ch.specials[k][1]}</div></div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
 

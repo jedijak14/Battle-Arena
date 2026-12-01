@@ -229,7 +229,7 @@ function drawFighter(c: CanvasRenderingContext2D, f: Fighter, g: Game) {
   if (f.state === 'dead') return;
   const t = g.time, rig = f.char.rig;
   c.save();
-  let alpha = f.hideT > 0 ? 0 : 1;
+  let alpha = f.hideT > 0 || f.boulderT > 0 ? 0 : 1; // Rock's rig is hidden while he is a boulder
   if (f.invuln > 0 && f.state !== 'shield' && f.state !== 'respawn' && f.state !== 'win') alpha = f.invuln > 90 ? 1 : (f.t % 6 < 3 ? 0.5 : 0.95);
   if (f.move?.invuln && f.mf >= f.move.invuln[0] && f.mf < f.move.invuln[1]) alpha = 0.45;
   if (f.isCountering()) alpha = 0.55;
@@ -290,6 +290,31 @@ function drawFighterFx(c: CanvasRenderingContext2D, f: Fighter, g: Game) {
   if (f.speedT > 0) {
     c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = rgba('#4aff8a', 0.55); c.lineWidth = 2.5; c.lineCap = 'round';
     for (let i = 0; i < 3; i++) { const ox = -f.facing * (16 + i * 9), yy = cy - 16 + i * 13; c.beginPath(); c.moveTo(f.x + ox, yy); c.lineTo(f.x + ox - f.facing * 13, yy); c.stroke(); }
+    c.restore();
+  }
+  // Rock's Boulder Form: a huge craggy rolling boulder replaces his body
+  if (f.boulderT > 0) {
+    c.save(); c.translate(f.x, cy + 6); c.rotate(t * 0.22 * f.facing);
+    const R = 40;
+    const gr = c.createRadialGradient(-R * 0.3, -R * 0.3, R * 0.2, 0, 0, R);
+    gr.addColorStop(0, '#a09080'); gr.addColorStop(1, '#5a4a3a');
+    c.fillStyle = gr; c.beginPath();
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU, rr2 = R * (i % 2 ? 0.86 : 1); c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); }
+    c.closePath(); c.fill(); c.lineWidth = 3; c.strokeStyle = '#2a2018'; c.stroke();
+    c.strokeStyle = 'rgba(40,32,24,0.6)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-R * 0.5, -R * 0.2); c.lineTo(R * 0.1, R * 0.3); c.moveTo(R * 0.2, -R * 0.5); c.lineTo(R * 0.5, R * 0.1); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.arc(-R * 0.35, -R * 0.35, R * 0.22, 0, TAU); c.fill();
+    c.restore();
+  }
+  // Mind control / Black Fog: a swirling dark aura with red embers around a possessed or
+  // doomed fighter (their eyes also turn pure black with a red pupil — see rigs.eyes).
+  if (f.possessedBy >= 0 || f.doomT > 0) {
+    c.save();
+    const R = 52 + Math.sin(t * 0.18) * 6;
+    const gr = c.createRadialGradient(f.x, cy, 4, f.x, cy, R);
+    gr.addColorStop(0, 'rgba(8,0,14,0.6)'); gr.addColorStop(0.65, 'rgba(26,0,38,0.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = gr; c.beginPath(); c.arc(f.x, cy, R, 0, TAU); c.fill();
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) { const a = t * 0.09 + i * TAU / 5; c.fillStyle = rgba('#ff1a1a', 0.5); c.beginPath(); c.arc(f.x + Math.cos(a) * R * 0.72, cy + Math.sin(a) * R * 0.5, 2.4, 0, TAU); c.fill(); }
     c.restore();
   }
   // Skyforge Surge: pulsing aura when charged, big elemental glow while unleashing
@@ -559,20 +584,26 @@ function pctColor(p: number) {
 
 export function drawPortrait(c: CanvasRenderingContext2D, ci: number, cx: number, cy: number, r: number, col: string, costume = 0) {
   const f = portraitFighter(ci); f.posePreview('idle', 0);
-  const rig = ROSTER[ci].rig, d = rig.d, head = f.skel.head;
+  const rig = ROSTER[ci].rig;
   Painter.shade = true;
   c.save(); c.filter = costumeFilter(costume);
   c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.clip();
-  // fighter-tinted backdrop with a soft top glow for depth
-  const bg = c.createRadialGradient(cx, cy - r * 0.35, r * 0.1, cx, cy, r * 1.2);
-  bg.addColorStop(0, shade(ROSTER[ci].color, -0.32)); bg.addColorStop(1, shade(ROSTER[ci].color, -0.74));
+  // A mini in-arena "screenshot": tinted sky, a ground ledge, then the ACTUAL full-body
+  // fighter rendered feet-to-head (same rig as in battle) — not an abstract face crop.
+  const bg = c.createLinearGradient(cx, cy - r, cx, cy + r);
+  bg.addColorStop(0, shade(ROSTER[ci].color, -0.18)); bg.addColorStop(0.62, shade(ROSTER[ci].color, -0.5)); bg.addColorStop(1, shade(ROSTER[ci].color, -0.72));
   c.fillStyle = bg; c.fillRect(cx - r, cy - r, r * 2, r * 2);
-  // Bust crop: scale each rig's head to fill the frame and sit slightly high so the
-  // shoulders read below. This shows the actual face/hair/helmet instead of a tiny
-  // full-body thumbnail, so every roster portrait is recognisably that fighter.
-  const s = (r * 0.46) / d.headR;
-  c.translate(cx - head.x * s, cy - r * 0.1 - head.y * s);
-  c.scale(s, s);
+  const glow = c.createRadialGradient(cx, cy - r * 0.4, r * 0.1, cx, cy - r * 0.4, r * 1.1);
+  glow.addColorStop(0, rgba(ROSTER[ci].color, 0.4)); glow.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = glow; c.fillRect(cx - r, cy - r, r * 2, r * 2);
+  // ground ledge the fighter stands on
+  c.fillStyle = shade(ROSTER[ci].color, -0.62); c.fillRect(cx - r, cy + r * 0.82, r * 2, r * 0.3);
+  c.fillStyle = rgba('#ffffff', 0.16); c.fillRect(cx - r, cy + r * 0.82, r * 2, 2);
+  // full-body render framed to the disc (158 ≈ rig height in local units, as in preview)
+  const s = (r * 1.82) / 158;
+  c.translate(cx, cy + r * 0.86); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(0, 2, 30, 5, 0, 0, TAU); c.fill();
+  c.translate(0, -(rig.hover ?? 0));
   paintFighter(c, f, 0, null); c.restore();
   c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke();
 }

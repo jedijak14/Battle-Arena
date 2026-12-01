@@ -50,6 +50,14 @@ const ANIM: Record<string, Record<string, string>> = {
   sprite: { jab1: 'cast', jab2: 'castWave', jab3: 'twirl', ftilt: 'fingerGun', utilt: 'castUp', dtilt: 'sweepKick', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'fingerGun', uair: 'castUp', dair: 'diveKick', nair: 'helicopter' },
   samurai: { jab1: 'swingLow', jab2: 'swingHigh', jab3: 'spinSlash', ftilt: 'thrust', utilt: 'upSwing', dtilt: 'sweepKick', fsmash: 'crescent', usmash: 'upSwing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'swingHigh', uair: 'upSwing', dair: 'stomp', nair: 'spinSlash' },
   god: { jab1: 'decree', jab2: 'dismiss', jab3: 'smite', ftilt: 'decree', utilt: 'judgment', dtilt: 'dismiss', fsmash: 'smite', usmash: 'judgment', dsmash: 'judgment', dashAtk: 'shoulder', fair: 'smite', uair: 'judgment', dair: 'stomp', nair: 'helicopter' },
+  puppeteer: { jab1: 'fingerGun', jab2: 'cast', jab3: 'whip', ftilt: 'fingerGun', utilt: 'castUp', dtilt: 'sweep', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'fingerGun', uair: 'castUp', dair: 'diveKick', nair: 'twirl' },
+  tempter: { jab1: 'claw', jab2: 'backhand', jab3: 'smite', ftilt: 'claw', utilt: 'uppercut', dtilt: 'sweepKick', fsmash: 'talons', usmash: 'uppercut', dsmash: 'spinLow', dashAtk: 'shoulder', fair: 'claw', uair: 'flip', dair: 'diveKick', nair: 'spin' },
+  water: { jab1: 'cast', jab2: 'castWave', jab3: 'whip', ftilt: 'cast', utilt: 'castUp', dtilt: 'sweep', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'cast', uair: 'castUp', dair: 'stomp', nair: 'twirl' },
+  wind: { jab1: 'fingerGun', jab2: 'castWave', jab3: 'twirl', ftilt: 'fingerGun', utilt: 'castUp', dtilt: 'sweepKick', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'fingerGun', uair: 'castUp', dair: 'diveKick', nair: 'helicopter' },
+  fire: { jab1: 'cast', jab2: 'castWave', jab3: 'whip', ftilt: 'cast', utilt: 'castUp', dtilt: 'sweep', fsmash: 'castWave', usmash: 'castUp', dsmash: 'twirl', dashAtk: 'lunge', fair: 'cast', uair: 'castUp', dair: 'stomp', nair: 'spin' },
+  rock: { jab1: 'pound', jab2: 'pound', jab3: 'overhead', ftilt: 'hook', utilt: 'uppercut', dtilt: 'sweep', fsmash: 'overhead', usmash: 'pound', dsmash: 'pound', dashAtk: 'shoulder', fair: 'hook', uair: 'uppercut', dair: 'stomp', nair: 'spin' },
+  hitman: { jab1: 'thrust', jab2: 'punch', jab3: 'pound', ftilt: 'thrust', utilt: 'uppercut', dtilt: 'sweep', fsmash: 'fingerGun', usmash: 'castUp', dsmash: 'pound', dashAtk: 'shoulder', fair: 'thrust', uair: 'uppercut', dair: 'stomp', nair: 'helicopter' },
+  angel: { jab1: 'thrust', jab2: 'wing', jab3: 'rise', ftilt: 'thrust', utilt: 'wing', dtilt: 'sweepKick', fsmash: 'smite', usmash: 'wing', dsmash: 'spinLow', dashAtk: 'lunge', fair: 'thrust', uair: 'wing', dair: 'diveKick', nair: 'spinSlash' },
 };
 
 // Motion dynamics per personality — the "feel" layer. snap≈1 holds the windup then strikes
@@ -82,6 +90,14 @@ const ANIM_DYN: Record<string, AnimDyn> = {
   sprite: { amp: 1.15, snap: 0.5, hop: 3.5 },
   samurai: { amp: 1.05, wind: 1.3, snap: 0.98 },
   god: { amp: 1.2, wind: 1.2, snap: 0.7, hop: 3 },
+  puppeteer: { amp: 1.05, snap: 0.5, hop: 1 },
+  tempter: { amp: 1.2, snap: 0.75, recoil: 0.8 },
+  water: { amp: 1.1, snap: 0.45, hop: 2 },
+  wind: { amp: 1.08, snap: 0.5, hop: 3.5 },
+  fire: { amp: 1.15, snap: 0.55, hop: 1.5 },
+  rock: { amp: 1.35, wind: 1.4, snap: 0.12, recoil: 0.9 },
+  hitman: { amp: 0.9, snap: 0.9, recoil: 1.2 },
+  angel: { amp: 1.1, snap: 0.55, hop: 3 },
 };
 
 export function buildNormals(k: Kit): Record<string, Move> {

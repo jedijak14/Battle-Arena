@@ -146,12 +146,55 @@ export class Game {
   }
 
   private controlsFor(f: Fighter): Controls {
+    // Devil's Black Fog: the doomed fighter is forced to walk off the stage and jump.
+    if (f.doomT > 0 && f.alive) return this.doomControls(f);
+    // Norrido's possession: the victim's body is driven by the possessor's inputs.
+    if (f.possessedBy >= 0 && f.alive) {
+      const p = this.fighters[f.possessedBy];
+      if (p && p.alive) return this.rawControls(p);
+      f.possessedBy = -1; f.possessT = 0;
+    }
+    // A fighter who is possessing someone else channels (stands transfixed).
+    if (this.fighters.some((o) => o.alive && o.possessedBy === f.idx)) return emptyControls();
+    return this.rawControls(f);
+  }
+  private rawControls(f: Fighter): Controls {
     const ai = this.ais[f.idx];
     if (ai) {
       if (this.cfg.mode === 'training') return ai.dummy(f, this, this.training.dummy);
       return ai.think(f, this);
     }
     return this.controllers[f.idx]();
+  }
+  /** Forced self-KO input: march toward the nearer side blast zone and hop off the edge. */
+  private doomControls(f: Fighter): Controls {
+    const c = emptyControls();
+    const b = this.stage.blast, mid = (b.l + b.r) / 2;
+    c.x = f.x >= mid ? 1 : -1;
+    c.jump = f.grounded && this.time % 24 < 3; // hop over lips / off the ledge
+    c.digital = false;
+    return c;
+  }
+
+  /** Devil tried to Black-Fog God: God turns the fog to light and redeems Devil into an
+   * Angel (already morphed by the move), then God forfeits — letting the Devil player win.
+   * Called after a short beat so the transformation reads before the match ends. */
+  redeemDevil(devil: Fighter) {
+    const god = this.fighters.find((o) => o.isGod && o.alive);
+    if (!god || this.over) return;
+    this.say('REDEEMED!', 90); this.flash('#fffbe0', 0.4); this.shake(8);
+    this.ring(devil.x, devil.y - 44, '#ffffff', 150, 26);
+    this.burst(devil.x, devil.y - 44, '#fff3b0', 30, 9, 6, 34);
+    this.burst(god.x, god.y - 44, '#fffbe0', 24, 8, 6, 30);
+    this.forfeit(god, devil); // God yields; the redeemed Angel takes the game
+  }
+  /** End the match immediately with `winner` victorious; `loser` gives up (keeps rendering). */
+  forfeit(loser: Fighter, winner: Fighter) {
+    if (this.over) return;
+    loser.stocks = 0; loser.possessedBy = -1; loser.doomT = 0;
+    this.over = true; this.endT = 0; this.winner = winner.idx;
+    this.say('GAME!', 120); this.snd('win'); this.slowT = 40;
+    for (const f of this.fighters) f.releaseGrabs();
   }
 
   // ------------------------------------------------------------------ hits

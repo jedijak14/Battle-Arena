@@ -1,38 +1,92 @@
-// Secret fighter unlock: type the code GOD on any menu to awaken the Almighty.
-// The unlock persists in localStorage and notifies subscribers so the character
-// select grid reveals God without a reload. God lives at the tail of ROSTER; the
-// public roster is everything before him.
+// Secret / DLC unlock system. Type a code on any menu to unlock fighters:
+//   GOD     -> God (the Almighty)
+//   CONTROL -> Norrido (the Puppeteer)
+//   DEVIL   -> Devil (the Tempter)
+//   NATURE  -> the Nature Pack (Water, Wind, Fire, Rock)
+//   ALL     -> every DLC fighter, including the guest Agent 47
+// Unlocks persist in localStorage and notify subscribers so the select grid reveals
+// new fighters live. DLC fighters live after the public roster; Angel is hidden (it is
+// only ever reached when God redeems Devil).
 import { ROSTER } from './characters';
 
+export const PUBLIC_COUNT = 24; // the original, always-available roster
 export const GOD_INDEX = ROSTER.findIndex((c) => c.id === 'god');
-export const PUBLIC_COUNT = GOD_INDEX >= 0 ? GOD_INDEX : ROSTER.length;
 
-const KEY = 'skyforge.god.v1';
-let unlocked = false;
-try { unlocked = typeof localStorage !== 'undefined' && localStorage.getItem(KEY) === '1'; } catch { /* private mode */ }
+// code -> character ids it unlocks
+const CODES: Record<string, string[]> = {
+  GOD: ['god'],
+  CONTROL: ['norrido'],
+  DEVIL: ['devil'],
+  NATURE: ['water', 'wind', 'fire', 'rock'],
+  ALL: ['god', 'norrido', 'devil', 'water', 'wind', 'fire', 'rock', 'agent47'],
+};
+const CODE_KEYS = Object.keys(CODES).sort((a, b) => b.length - a.length); // longest first
+const MAX_CODE = CODE_KEYS[0].length;
+
+const KEY = 'skyforge.dlc.v1';
+const unlocked = new Set<string>();
+try {
+  if (typeof localStorage !== 'undefined') {
+    const raw = localStorage.getItem(KEY);
+    if (raw) for (const id of JSON.parse(raw) as string[]) unlocked.add(id);
+    else if (localStorage.getItem('skyforge.god.v1') === '1') unlocked.add('god'); // migrate old save
+  }
+} catch { /* private mode */ }
 
 const subs = new Set<() => void>();
-export const godUnlocked = () => unlocked;
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify([...unlocked])); } catch { /* ignore */ } };
+const notify = () => subs.forEach((f) => f());
+
+export const isUnlocked = (id: string) => unlocked.has(id);
+export const godUnlocked = () => unlocked.has('god');
 export function subscribeGod(fn: () => void): () => void { subs.add(fn); return () => { subs.delete(fn); }; }
-export function unlockGod() {
-  if (unlocked) return;
-  unlocked = true;
-  try { localStorage.setItem(KEY, '1'); } catch { /* ignore */ }
-  subs.forEach((f) => f());
+export const subscribeDlc = subscribeGod;
+
+/** A fighter is selectable if it is public, or a DLC fighter that has been unlocked.
+ * Hidden fighters (Angel) are never selectable. */
+export function isCharUnlocked(ci: number): boolean {
+  const c = ROSTER[ci];
+  if (!c || c.hidden) return false;
+  return ci < PUBLIC_COUNT || unlocked.has(c.id);
+}
+/** Real ROSTER indices of every selectable fighter, in roster order. */
+export function selectableIndices(): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < ROSTER.length; i++) if (isCharUnlocked(i)) out.push(i);
+  return out;
 }
 
-/** Listen for the typed code G-O-D. Returns a detach function. Only buffers letters,
- * so it can sit alongside normal menu/game keyboard input without interfering. */
-export function attachGodCode(onUnlock?: () => void): () => void {
+export function unlockIds(ids: string[]): string[] {
+  const added: string[] = [];
+  for (const id of ids) if (!unlocked.has(id)) { unlocked.add(id); added.push(id); }
+  if (added.length) { persist(); notify(); }
+  return added;
+}
+export function unlockGod() { unlockIds(['god']); }
+
+/** Listen for typed codes. Returns a detach function. Buffers letters only, so it can sit
+ * alongside normal menu/game keyboard input. `onUnlock` receives the matched code and the
+ * names of the fighters it just unlocked (empty if they were already unlocked). */
+export function attachCodes(onUnlock?: (code: string, names: string[]) => void): () => void {
   let buf = '';
   const onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toUpperCase();
     if (k.length === 1 && k >= 'A' && k <= 'Z') {
-      buf = (buf + k).slice(-3);
-      if (buf === 'GOD') { buf = ''; unlockGod(); onUnlock?.(); }
+      buf = (buf + k).slice(-MAX_CODE);
+      for (const code of CODE_KEYS) {
+        if (buf.endsWith(code)) {
+          buf = '';
+          const added = unlockIds(CODES[code]);
+          const names = added.map((id) => ROSTER.find((c) => c.id === id)?.name ?? id);
+          onUnlock?.(code, names);
+          break;
+        }
+      }
     } else if (k === 'ESCAPE' || k === 'ENTER') buf = '';
   };
   window.addEventListener('keydown', onKey);
   return () => window.removeEventListener('keydown', onKey);
 }
+// Back-compat alias used by older call sites.
+export const attachGodCode = (onUnlock?: () => void) => attachCodes((code, names) => { if (code === 'GOD' || names.length) onUnlock?.(); });

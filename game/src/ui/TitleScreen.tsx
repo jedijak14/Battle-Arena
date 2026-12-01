@@ -3,7 +3,7 @@ import { Backdrop } from './Backdrop';
 import { GameLogo } from './GameLogo';
 import { CharCanvas } from './CanvasViews';
 import { ROSTER } from '../engine/characters';
-import { PUBLIC_COUNT, godUnlocked } from '../engine/secret';
+import { selectableIndices, subscribeDlc } from '../engine/secret';
 import { audio } from '../engine/audio';
 import { announcer } from '../engine/announcer';
 import { SwordsIcon, TimerIcon, TargetIcon, GearIcon, QuestionIcon, FilmIcon, ChevronRightIcon, XIcon, KeyboardIcon, GamepadIcon, TouchIcon, BoltIcon, GlobeIcon, SunIcon } from './Icons';
@@ -18,23 +18,33 @@ const SHOW_MOVES = ['fsmash', 'uspec', 'sspec', 'dspec'];
 export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventure }: Props) {
   const [phase, setPhase] = useState<'splash' | 'menu'>('splash');
   const [help, setHelp] = useState(false);
-  const count = godUnlocked() ? ROSTER.length : PUBLIC_COUNT; // never spoil the secret fighter
+  const [, setDlcTick] = useState(0);
+  useEffect(() => subscribeDlc(() => setDlcTick((t) => t + 1)), []);
+  const indices = selectableIndices(); // public + unlocked DLC, never the hidden Angel
+  const count = indices.length;
   const [showcase, setShowcase] = useState(() => Math.floor(Math.random() * count));
   const firstItem = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { const t = setInterval(() => setShowcase((s) => (s + 1) % count), 4000); return () => clearInterval(t); }, [count]);
 
-  const press = () => {
-    audio.init(); audio.sfx('go'); audio.startMusic(4); announcer.say('title', 0, true);
+  const press = (fromPointer: boolean) => {
+    audio.init(); audio.sfx('go'); audio.startMusic(7); announcer.say('title', 0, true); // Lifelight-inspired opening theme
     setPhase('menu');
+    // The splash dismisses on pointerdown, so the same gesture's `click` would otherwise
+    // land on whichever menu button renders under the cursor. Swallow that one click.
+    if (fromPointer) {
+      const swallow = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 450);
+    }
     setTimeout(() => firstItem.current?.focus({ preventScroll: true }), 80);
   };
 
   // Splash: any key / tap / click starts (gamepad A works via menu nav focus).
   useEffect(() => {
     if (phase !== 'splash') return;
-    const onKey = (e: KeyboardEvent) => { if (e.repeat) return; e.preventDefault(); press(); };
-    const onPtr = () => press();
+    const onKey = (e: KeyboardEvent) => { if (e.repeat) return; e.preventDefault(); press(false); };
+    const onPtr = (e: PointerEvent) => { e.preventDefault(); press(true); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onPtr);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onPtr); };
@@ -42,13 +52,14 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventur
   }, [phase]);
 
   const go = (m: MatchConfig['mode']) => { audio.init(); audio.sfx('confirm'); announcer.say(m === 'training' ? 'training' : m === 'time' ? 'timebattle' : 'versus', 0, true); onStart(m); };
-  const ch = ROSTER[showcase];
+  const ci = indices[showcase % count];
+  const ch = ROSTER[ci];
 
   if (phase === 'splash') {
     return (
       <div className="absolute inset-0">
-        <Backdrop hue={showcase * 24} />
-        <button className="absolute inset-0 z-10 flex cursor-pointer flex-col items-center justify-center gap-8 bg-transparent px-4" onClick={press} aria-label="Start">
+        <Backdrop hue={ci * 24} />
+        <button className="absolute inset-0 z-10 flex cursor-pointer flex-col items-center justify-center gap-8 bg-transparent px-4" onClick={() => press(true)} aria-label="Start">
           <div className="anim-slam text-[17vw] sm:text-7xl md:text-8xl xl:text-9xl"><GameLogo tag="Platform Fighter" /></div>
           <div className="press-pulse font-ui text-xl font-bold uppercase tracking-[0.42em] text-amber-200 sm:text-2xl" style={{ textShadow: '0 2px 0 #16121f, 0 0 24px rgba(255,180,60,.5)' }}>
             {isTouch ? 'Tap to Start' : 'Press Start'}
@@ -65,14 +76,14 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventur
 
   return (
     <div className="absolute inset-0">
-      <Backdrop hue={showcase * 24} />
+      <Backdrop hue={ci * 24} />
 
       {/* character showcase — faint backdrop on phones, full panel on desktop */}
       <div className="pointer-events-none absolute inset-y-0 right-0 flex w-[62%] items-end justify-center opacity-25 lg:relative lg:inset-auto lg:float-right lg:h-full lg:w-[48%] lg:opacity-100">
         <div className="rays" style={{ width: '46rem', height: '46rem', bottom: '-8rem', left: '50%', marginLeft: '-23rem', ['--ray-col' as string]: `${ch.color}2e` }} />
         <div key={showcase} className="pop relative mb-[9vh] flex flex-col items-center">
           <div style={{ animation: 'floaty 5.5s ease-in-out infinite' }}>
-            <CharCanvas ci={showcase} w={330} h={440} anim="attack" moveKey={SHOW_MOVES[showcase % SHOW_MOVES.length]} halo={ch.color} scale={1.06} />
+            <CharCanvas ci={ci} w={330} h={440} anim="attack" moveKey={SHOW_MOVES[ci % SHOW_MOVES.length]} halo={ch.color} scale={1.06} />
           </div>
           <div className="plate -mt-4 hidden px-6 py-2 text-center lg:block" style={{ background: `linear-gradient(180deg, ${ch.color}, color-mix(in srgb, ${ch.color} 55%, #16121f))` }}>
             <div>
@@ -139,7 +150,7 @@ export function TitleScreen({ onStart, onSettings, onIntro, onOnline, onAdventur
 
         <div className="anim-rise flex max-w-md items-center gap-2 text-white/45" style={{ animationDelay: '420ms' }}>
           <BoltIcon size={14} className="text-amber-400/70" />
-          <span className="font-ui text-[11px] font-bold uppercase tracking-[0.22em]">24 fighters · 13 stages · adventure · online & local play</span>
+          <span className="font-ui text-[11px] font-bold uppercase tracking-[0.22em]">{count} fighters · 13 stages · adventure · online & local play</span>
         </div>
       </div>
 
@@ -178,7 +189,8 @@ function HowTo({ onClose }: { onClose: () => void }) {
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-fuchsia-300">Costumes & Sudden Death</h3><p className="text-indigo-100/90">Pick one of <b>6 alternate colors</b> per fighter on the select screen (synced online). If a match ends in a tie, it goes to <b>Sudden Death</b>: everyone at 300% with one stock — first KO wins.</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-emerald-300">Battlefield Items</h3><p className="text-indigo-100/90">Pickups drop onto the stage during Stock &amp; Time matches (toggle them in Stage &amp; Rules). Walk over one to grab it: <b>❤ Heart</b> heals 30%, <b>⚡ Surge Cell</b> adds +50 surge, <b>» Speed Boot</b> boosts your speed, and <b>★ Star</b> makes you briefly invincible. The CPU grabs them too!</p></div>
           <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-amber-300">☀ Valley of Light</h3><p className="text-indigo-100/90">A solo adventure! A shadow has dimmed the valley's <b>13 beacons</b>. Pick your hero, travel the map, and win a battle at each beacon to relight it — the whole valley brightens as you go. Guardians grow tougher toward the <b>Umbral Heart</b>, the final boss. Progress saves automatically, so you can leave and come back anytime. Losing just means try again — the valley believes in you!</p></div>
-          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-yellow-200">✦ A Whispered Name</h3><p className="text-indigo-100/90">They say the Almighty sleeps beyond the roster. Speak His three-letter name on any menu — <b>G·O·D</b> — and He may answer. He one-shots every foe, summons the elements, and His Smash reshapes Him into a random fighter. Not for the faint of heart.</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-yellow-200">✦ Secret &amp; DLC Codes</h3><p className="text-indigo-100/90">Type a code on any menu to unlock fighters: <b>GOD</b> — the Almighty (one-shots every foe; three controls: Morph / Attack / Jump). <b>CONTROL</b> — Norrido the Puppeteer, who possesses foes (their eyes turn black with a red pupil). <b>DEVIL</b> — the Tempter, whose Black Fog forces foes off the stage. <b>NATURE</b> — the Nature Pack: Water, Wind, Fire &amp; Rock. <b>ALL</b> — every DLC fighter, including the guest <b>Agent 47</b> (only obtainable via ALL).</p></div>
+          <div><h3 className="mb-1 font-ui text-base font-bold uppercase tracking-wider text-fuchsia-300">🎭 Three-Control Fighters</h3><p className="text-indigo-100/90"><b>Norrido</b>: Control / Attack / Jump — seize a foe and drive their body. <b>God</b>: Morph / Attack / Jump. <b>Devil</b>: Dark Burst / Attack / Jump. Try Dark Burst on God and He turns the Black Fog to Light, redeems Devil into an <b>Angel</b>, and forfeits — letting you win.</p></div>
         </div>
       </div>
     </div>

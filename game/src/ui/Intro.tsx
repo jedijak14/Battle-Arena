@@ -46,16 +46,24 @@ export function Intro({ onDone }: { onDone: () => void }) {
     let raf = 0, t = 0, W = 0, H = 0, dpr = 1, last = performance.now(), acc = 0;
     const played = new Set<number>();
     const hadAudio = !!audio.ctx;
-    if (hadAudio) audio.startMusic(3);
+    if (hadAudio) audio.startMusic(7); // Lifelight-inspired opening theme
     try { document.fonts?.load('italic 100px "Archivo Black"'); document.fonts?.load('800 italic 30px "Barlow Condensed"'); } catch { /* ignore */ }
 
     const resize = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight; canvas.width = W * dpr; canvas.height = H * dpr; };
     resize();
     window.addEventListener('resize', resize);
 
-    const finish = () => { if (doneRef.current) return; doneRef.current = true; if (hadAudio) audio.stopMusic(); onDone(); };
-    const onKey = (e: KeyboardEvent) => { if (!e.repeat) { e.preventDefault(); finish(); } };
-    const onPtr = () => finish();
+    const finish = (fromPointer = false) => {
+      if (doneRef.current) return; doneRef.current = true; if (hadAudio) audio.stopMusic();
+      if (fromPointer) { // don't let this gesture's click fall through onto the next screen
+        const swallow = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+        window.addEventListener('click', swallow, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 450);
+      }
+      onDone();
+    };
+    const onKey = (e: KeyboardEvent) => { if (!e.repeat) { e.preventDefault(); finish(false); } };
+    const onPtr = (e: PointerEvent) => { e.preventDefault(); finish(true); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onPtr);
 

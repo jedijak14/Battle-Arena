@@ -250,11 +250,27 @@ for (let si = 0; si < STAGE_DEFS.length; si++) {
 // 9. roster integrity + new fighter simulation + announcer fallback
 console.log('▶ roster + new fighters + announcer');
 const { ROSTER } = await server.ssrLoadModule('/src/engine/characters.ts');
-const { PUBLIC_COUNT, GOD_INDEX, godUnlocked, unlockGod } = await server.ssrLoadModule('/src/engine/secret.ts');
-assert(ROSTER.length === 25, 'roster has 24 public fighters + secret God');
+const { PUBLIC_COUNT, GOD_INDEX, godUnlocked, unlockGod, isCharUnlocked, selectableIndices, unlockIds, isUnlocked } = await server.ssrLoadModule('/src/engine/secret.ts');
+assert(ROSTER.length === 33, 'roster has 24 public + God + 7 DLC + hidden Angel (33)');
 assert(PUBLIC_COUNT === 24 && GOD_INDEX === 24 && ROSTER[24].id === 'god', 'God is the hidden 25th fighter at index 24');
 assert(!godUnlocked(), 'God starts locked');
 unlockGod(); assert(godUnlocked(), 'typing the code unlocks God');
+// DLC gating: each code unlocks exactly its fighters; Agent 47 is ALL-only; Angel is hidden.
+{
+  const idx = (id) => ROSTER.findIndex((c) => c.id === id);
+  assert(!isCharUnlocked(idx('norrido')) && !isCharUnlocked(idx('devil')) && !isCharUnlocked(idx('water')) && !isCharUnlocked(idx('agent47')), 'DLC fighters start locked');
+  assert(!isCharUnlocked(idx('angel')), 'Angel is never selectable (hidden)');
+  unlockIds(['norrido']); assert(isCharUnlocked(idx('norrido')) && !isCharUnlocked(idx('devil')), 'CONTROL unlocks only Norrido');
+  unlockIds(['devil']); assert(isCharUnlocked(idx('devil')), 'DEVIL unlocks Devil');
+  unlockIds(['water', 'wind', 'fire', 'rock']); assert(['water', 'wind', 'fire', 'rock'].every((id) => isCharUnlocked(idx(id))), 'NATURE unlocks the four elements');
+  assert(!isCharUnlocked(idx('agent47')), 'Agent 47 stays locked before ALL');
+  unlockIds(['god', 'norrido', 'devil', 'water', 'wind', 'fire', 'rock', 'agent47']); // ALL
+  assert(isCharUnlocked(idx('agent47')), 'ALL unlocks Agent 47');
+  assert(!isCharUnlocked(idx('angel')), 'Angel still hidden after ALL');
+  const sel = selectableIndices();
+  assert(sel.length === 32 && !sel.includes(idx('angel')) && sel.includes(idx('agent47')), 'selectable roster = 32 (no hidden Angel)');
+  assert(isUnlocked('agent47'), 'isUnlocked reflects the ALL code');
+}
 for (const c of ROSTER) {
   assert(!!c.moves.nspec && !!c.moves.sspec && !!c.moves.uspec && !!c.moves.dspec && !!c.moves.jab1 && !!c.moves.fsmash && !!c.rig, `${c.name} has full moveset + rig`);
 }
@@ -271,7 +287,7 @@ for (const c of ROSTER) {
     // every fighter's normals carry a per-personality motion dynamics layer
     assert(!!c.moves.jab1.dyn && typeof c.moves.jab1.dyn.snap === 'number', `${c.name} normals carry animation dynamics`);
   }
-  assert(sigs.size >= 24, `roster spans ${sigs.size} distinct normal-animation signatures (need >=24)`);
+  assert(sigs.size >= 33, `roster spans ${sigs.size} distinct normal-animation signatures (need >=33)`);
   const footBones = new Set(['foot', 'foot2']);
   const armBones = new Set(['hand', 'handB', 'tip', 'mid', 'head', 'body']);
   assert(ROSTER[6].moves.fsmash.pose === 'roundhouse' && ROSTER[6].moves.fsmash.hits.every(h => footBones.has(h.bone)), 'Jinx roundhouse fsmash hits with the foot');
@@ -328,8 +344,8 @@ console.log('▶ training reset placement');
   }
 }
 
-// 9d. God: one-shot KOs, summon specials, and the Smash morph into a random fighter.
-console.log('▶ God: one-shot + summons + smash morph');
+// 9d. God: one-shot KOs and the three-control kit (Morph / Attack / Jump).
+console.log('▶ God: one-shot + Morph / Attack / Jump');
 {
   const mkGod = (mode) => ({ ...mkCfg(0), mode, minutes: 3, slots: [
     { kind: 'human', device: 'kb1', char: 24, level: 2, name: 'GOD' },
@@ -347,37 +363,114 @@ console.log('▶ God: one-shot + summons + smash morph');
     for (let fr = 0; fr < 240 && foe.falls === beforeFalls; fr++) g.step();
     assert(foe.falls > beforeFalls && foe.stocks < beforeStocks, 'God one-shots: a single hit takes a stock');
   }
-  // Summon specials + smash morph: fire all four specials and all three smashes, render throughout.
+  // Three controls: the Special button Morphs (no smash / shield / grab), Attack one-shots,
+  // Jump leaps. Morph persists the one-shot passive and reverts after a while.
   {
     let g;
     const ctl = () => {
-      const t = g.time, c = { ...emptyControls() }, phase = Math.floor(t / 70) % 7;
-      if (phase === 0) c.special = t % 70 < 3;                       // summon power
-      else if (phase === 1) { c.special = t % 70 < 3; c.x = 1; }     // summon storm
-      else if (phase === 2) { c.special = t % 70 < 3; c.y = -1; }    // ascension
-      else if (phase === 3) { c.special = t % 70 < 3; c.y = 1; }     // guardian
-      else if (phase === 4) { c.smash = t % 70 < 3; c.x = 1; }       // fsmash → morph
-      else if (phase === 5) { c.smash = t % 70 < 3; c.y = -1; }      // usmash → morph
-      else { c.smash = t % 70 < 3; c.y = 1; }                        // dsmash → morph
+      const t = g.time, c = { ...emptyControls() };
+      if (t < 3) c.special = true;                                   // Morph once at the start
+      else if (t < 520) { c.attack = t % 20 < 3; c.jump = t % 40 < 2; } // Attack / Jump; let the morph revert
+      else { c.special = t % 80 < 3; c.smash = true; c.shield = true; c.grab = true; c.x = 1; } // stripped buttons must NOT smash/shield
       return c;
     };
     g = new Game(mkGod('time'), [ctl, () => emptyControls()]);
     g.countdown = 0;
-    let sawMorph = false, sawRevert = false, sawSummon = false;
-    for (let fr = 0; fr < 1000; fr++) {
+    let sawMorph = false, sawRevert = false, sawSmash = false;
+    for (let fr = 0; fr < 1200; fr++) {
       g.slowT = 0; // God's constant one-shot KOs would otherwise stall the clock in slow-mo
       g.step();
       const god = g.fighters[0];
       if (god.baseChar && god.morphT > 0) sawMorph = true;
       if (sawMorph && !god.baseChar && god.char.id === 'god') sawRevert = true;
-      if (g.projs.length > 0) sawSummon = true;
+      if (god.move && god.move.smash) sawSmash = true;
       if (fr % 3 === 0) renderGame(nctx, g, 800, 600, 1, 0);
     }
     renderGame(nctx, g, 800, 600, 1, 0);
-    assert(sawSummon, 'God summons projectiles (powers / storm / guardian)');
-    assert(sawMorph, 'God Smash morphs into another fighter');
+    assert(sawMorph, 'God Morph button reshapes him into another fighter');
     assert(sawRevert, 'God reverts to divine form after the morph');
+    assert(!sawSmash, 'God never smashes — three controls only (Morph / Attack / Jump)');
     assert(g.fighters[0].isGod, 'God keeps the one-shot passive even while morphed');
+  }
+}
+
+// 9d-2. DLC fighters: simulate + render each, exercising every special / surge code path
+// and every rig painter. Kit3 fighters (Norrido / God / Devil) also run their signature.
+console.log('▶ DLC fighters sim + render');
+{
+  const { ROSTER: R } = await server.ssrLoadModule('/src/engine/characters.ts');
+  for (let ci = 25; ci < R.length; ci++) {
+    const cfg = { ...mkCfg(0), mode: 'time', minutes: 3, slots: [
+      { kind: 'human', device: 'kb1', char: ci, level: 2, name: 'P1' },
+      { kind: 'human', device: 'kb2', char: 0, level: 2, name: 'P2' },
+      { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
+      { kind: 'off', device: '', char: 0, level: 2, name: 'P4' }] };
+    let g;
+    const ctl = () => { const t = g.time, c = { ...emptyControls() }; c.attack = t % 22 < 3; c.special = t % 60 < 3; c.jump = t % 45 < 2; c.x = Math.sin(t * 0.05); return c; };
+    g = new Game(cfg, [ctl, () => emptyControls()]);
+    g.countdown = 0; g.fighters[0].surge = 100;
+    const f0 = g.fighters[0];
+    // Directly fire each special + surge so every ev/tick runs even for kit3 fighters
+    // (whose unreachable specials are stripped from normal input).
+    const keys = ['nspec', 'sspec', 'uspec', 'dspec', 'surge'];
+    for (let fr = 0; fr < 480; fr++) {
+      if (fr % 60 === 30 && f0.alive && ['idle', 'walk', 'run', 'air'].includes(f0.state)) {
+        f0.startMove(keys[Math.floor(fr / 60) % keys.length], g);
+      }
+      g.slowT = 0; g.step();
+      if (fr % 3 === 0) renderGame(nctx, g, 800, 600, 1, 0);
+    }
+    renderGame(nctx, g, 800, 600, 1, 0);
+    assert(g.fighters[0].char.id === R[ci].id || g.fighters[0].baseChar, `${R[ci].name} sim + render + all specials OK`);
+  }
+}
+
+// 9d-3. Norrido's Control possesses a foe (eyes go black/red); Devil's Black Fog dooms a
+// foe to walk off the stage; on God it backfires into Light Fog → Angel → God forfeits.
+console.log('▶ Norrido possession + Devil Dark Burst + redemption');
+{
+  const { ROSTER: R } = await server.ssrLoadModule('/src/engine/characters.ts');
+  const id = (x) => R.findIndex((c) => c.id === x);
+  const mk = (a, b, mode = 'stock') => ({ ...mkCfg(0), mode, minutes: 3, slots: [
+    { kind: 'human', device: 'kb1', char: a, level: 2, name: 'A' },
+    { kind: 'human', device: 'kb2', char: b, level: 2, name: 'B' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P3' },
+    { kind: 'off', device: '', char: 0, level: 2, name: 'P4' }] });
+  // Norrido possesses the nearest foe.
+  {
+    const g = new Game(mk(id('norrido'), 0), [() => emptyControls(), () => emptyControls()]);
+    g.countdown = 0; const nor = g.fighters[0], foe = g.fighters[1];
+    foe.x = nor.x + 80; foe.y = nor.y;
+    nor.startMove('nspec', g);
+    for (let fr = 0; fr < 40; fr++) g.step();
+    assert(foe.possessedBy === nor.idx && foe.possessT > 0, 'Norrido Control possesses the foe');
+    assert(foe.view(g.time).controlled === true, 'possessed foe renders controlled (black eyes / red pupil)');
+    renderGame(nctx, g, 800, 600, 1, 0);
+  }
+  // Devil's Black Fog dooms a normal foe (forced self-KO input).
+  {
+    const g = new Game(mk(id('devil'), 0), [() => emptyControls(), () => emptyControls()]);
+    g.countdown = 0; const dev = g.fighters[0], foe = g.fighters[1];
+    foe.x = dev.x + 80; foe.y = dev.y;
+    dev.startMove('nspec', g);
+    for (let fr = 0; fr < 40; fr++) g.step();
+    assert(foe.doomT > 0 && foe.doomBy === dev.idx, 'Devil Black Fog dooms the foe');
+    assert(foe.view(g.time).controlled === true, 'doomed foe renders controlled');
+    renderGame(nctx, g, 800, 600, 1, 0);
+  }
+  // Devil's Black Fog on God: God turns it to Light, Devil becomes Angel, God forfeits,
+  // and the Devil player wins.
+  {
+    const g = new Game(mk(id('devil'), id('god')), [() => emptyControls(), () => emptyControls()]);
+    g.countdown = 0; const dev = g.fighters[0], god = g.fighters[1];
+    god.x = dev.x + 80; god.y = dev.y;
+    dev.startMove('nspec', g);
+    for (let fr = 0; fr < 120 && !g.over; fr++) { g.slowT = 0; g.step(); }
+    assert(dev.char.id === 'angel', 'God redeems Devil into an Angel');
+    assert(g.over && g.winner === dev.idx, 'God forfeits — the Devil/Angel player wins');
+    assert(god.stocks === 0, 'God yields (forfeits) the match');
+    for (let fr = 0; fr < 80; fr++) { g.slowT = 0; g.step(); if (fr % 3 === 0) renderGame(nctx, g, 800, 600, 1, 0); }
+    assert(true, 'redemption match resolves + renders the Angel victory');
   }
 }
 
@@ -456,12 +549,13 @@ assert(true, 'announcer degrades silently without audio');
     destination: {},
   };
   audio.master = gain(); audio.sfxBus = gain(); audio.musicBus = gain(); audio.musicDelay = { delayTime: { value: 0 }, connect() {} };
-  for (let tr = 0; tr < 7; tr++) {
+  for (let tr = 0; tr < 8; tr++) {
     freqs.length = 0;
     audio.track = tr; audio.step = 0; audio.nextTime = 0;
     for (let i = 0; i < 40; i++) { audio.ctx.currentTime = i * 0.1; audio.schedule(); }
     assert(freqs.length > 20 && freqs.every((f) => f > 20 && f < 2200), `track ${tr} schedules valid in-range notes (${freqs.length})`);
   }
+  assert(true, 'track 7 (Lifelight-inspired opening) schedules valid notes');
   audio.ctx = saved.ctx; audio.master = saved.master; audio.sfxBus = saved.sfx; audio.musicBus = saved.music;
   audio.musicDelay = saved.delay; audio.track = saved.track; audio.step = saved.step; audio.nextTime = saved.next;
 }
@@ -506,9 +600,22 @@ const shadeGame = new Game(mkCfg(0), [() => emptyControls(), () => emptyControls
 for (let f = 0; f < 60; f++) shadeGame.step();
 shadeGame.q = 0; renderGame(nctx, shadeGame, 800, 600, 1, 0);
 shadeGame.q = 2; renderGame(nctx, shadeGame, 800, 600, 1, 0);
-const { drawPortrait } = await server.ssrLoadModule('/src/engine/render.ts');
+const { drawPortrait, drawCharPreview, drawStageThumb } = await server.ssrLoadModule('/src/engine/render.ts');
 drawPortrait(nctx, 14, 50, 50, 24, '#d09040', 0);
 assert(Painter.shade === true, 'portraits always render cel-shaded');
+// Select-screen art: every fighter's full-body portrait + preview and every stage thumbnail
+// must render without throwing (a throw would leave a blank icon in the UI).
+{
+  const pctx = new Proxy(makeCtx({ width: 120, height: 120 }), { get(t, p) { return t[p]; }, set(t, p, v) { t[p] = v; return true; } });
+  for (let ci = 0; ci < ROSTER.length; ci++) {
+    drawPortrait(pctx, ci, 40, 40, 36, ROSTER[ci].color, 0);
+    drawCharPreview(pctx, ci, 100, 130, 12, 'idle', 'jab1', ROSTER[ci].color, 1, 0);
+  }
+  assert(true, `all ${ROSTER.length} full-body portraits + previews render (real character art)`);
+  const { STAGE_DEFS: SD } = await server.ssrLoadModule('/src/engine/stages.ts');
+  for (let si = 0; si < SD.length; si++) drawStageThumb(pctx, si, 260, 150, 30);
+  assert(true, `all ${SD.length} stage thumbnails render (real stage screenshots)`);
+}
 
 // 10. Skyforge Surge + Sudden Death + alternate costumes
 console.log('▶ surge / sudden death / costumes');

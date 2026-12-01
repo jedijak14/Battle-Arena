@@ -93,6 +93,11 @@ export interface CharDef {
   signature: string;
   ai: AIProfile;
   ratings: { power: number; speed: number; range: number; weight: number; air: number };
+  hidden?: boolean; // never shown in select (e.g. Angel, reached only via God redeeming Devil)
+  controls?: [string, string][]; // custom 3-button control scheme shown in the dossier
+  // Simplified 3-button kit (Norrido / God / Devil): Jump + Attack + one signature button.
+  // `act` runs the signature directly so it survives God's morph into another fighter.
+  kit3?: { kind: 'control' | 'morph' | 'darkburst'; act: (f: Fighter, g: Game) => void };
 }
 
 export interface StageHazardBox { x: number; y: number; w: number; h: number; dmg: number; bkb: number; ks: number; ang: number; id: number; col: string }

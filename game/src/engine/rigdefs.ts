@@ -1128,5 +1128,241 @@ export const god: RigDef = {
   },
 };
 
-export const RIGS = { brannoc, zephyra, orin, gorrum, thistle, jinx, sol, dynamo, morrow, cinder, frost, vex, piper, talon, talos, seraph, skar, runa, nerida, kairo, boone, vargr, pix, shiro, god };
+// ---------------------------------------------------------------- NORRIDO (the Puppeteer, DLC)
+export const norrido: RigDef = {
+  d: { torsoH: 30, torsoW: 18, headR: 10, uArm: 19, fArm: 18, armW: 7, thigh: 23, shin: 23, legW: 8, handR: 4.5, footL: 13 },
+  idle: { aF: [0.6, 1.7], aB: [-0.2, 1.2], lean: 0.04 },
+  pal: { skin: '#e8d8c8', main: '#3a2a5a', sub: '#7a4aff', accent: '#b58aff', dark: '#1a1030', glow: '#b58aff' },
+  armSwing: 0.3, foot: 'shoe',
+  colors: { arm: '#3a2a5a', leg: '#2a1f44', hand: '#e8d8c8', foot: '#1a1030', torso: '#3a2a5a' },
+  back(p, v) {
+    const k = v.sk, o = trail(v) + wave(v, 0, 3, 0.08);
+    p.blob([k.neck.x - 2, k.neck.y + 2, k.neck.x - 10 + o * 0.3, k.neck.y + 22, k.neck.x - 16 + o, k.hip.y + 30, k.neck.x + 2 + o * 0.7, k.hip.y + 32, k.neck.x + 6, k.neck.y + 18], '#2a1f44');
+    p.line([k.neck.x - 5, k.neck.y + 8, k.neck.x - 11 + o * 0.7, k.hip.y + 26], 1.4, '#7a4aff');
+  },
+  torso(p) {
+    p.blob([-8, 2, 8, 2, 10, -14, 9, -30, -9, -30, -10, -14], '#3a2a5a');
+    p.poly([-3, -28, 3, -28, 4, -6, 0, -2, -4, -6], '#1a1030');
+    p.rrect(-9, -30, 18, 4, 1.5, '#7a4aff'); p.dot(0, -18, 2.2, '#b58aff');
+    p.line([-7, -24, -7, -8], 1.2, '#7a4aff'); p.line([7, -24, 7, -8], 1.2, '#7a4aff');
+  },
+  head(p, v) {
+    const R = 10;
+    p.blob([-R, -1, -R * 0.9, -R * 1.1, R * 0.6, -R * 1.2, R * 1.05, -R * 0.2, R * 0.4, -R * 0.5, -R * 0.3, -R * 0.4], '#2a1f44'); // hood
+    p.circle(0, 0, R, '#e8d8c8');
+    p.dpoly([-R * 0.9, -R * 0.5, R * 0.9, -R * 0.5, R * 0.7, -R * 0.1, -R * 0.7, -R * 0.1], 'rgba(26,16,48,0.35)');
+    eyes(p, v, R * 0.4, R * 0.12, 2, { col: '#fff', pupil: '#7a4aff', gap: 5.5 });
+    p.line([-R * 0.3, R * 0.55, R * 0.4, R * 0.55], 1.2, '#9a7a8a');
+  },
+  front(p, v) {
+    const k = v.sk;
+    // marionette control strings dangling from the front hand
+    if (p.det) for (let i = -1; i <= 1; i++) p.line([k.hF.x + i * 3, k.hF.y, k.hF.x + i * 5 + wave(v, i, 2, 0.2), k.hF.y + 26], 0.8, 'rgba(181,138,255,0.7)');
+    p.dot(k.hF.x, k.hF.y, 3, '#b58aff');
+  },
+  handFx(p, v) { if (v.atk) { const k = v.sk; p.glow(k.hF.x, k.hF.y, 22, '#b58aff', 0.6); } },
+};
+
+// ---------------------------------------------------------------- DEVIL (the Tempter, DLC)
+export const devil: RigDef = {
+  d: { torsoH: 32, torsoW: 22, headR: 11, uArm: 20, fArm: 19, armW: 9, thigh: 22, shin: 22, legW: 10, handR: 5.5, footL: 15 },
+  idle: { aF: [0.6, 1.8], aB: [-0.3, 1.0], lean: 0.07 },
+  pal: { skin: '#c0392b', main: '#2a1414', sub: '#ff3a2a', accent: '#ff8a3a', dark: '#1a0a0a', glow: '#ff5a3a' },
+  armSwing: 0.3, foot: 'claw',
+  colors: { arm: '#a02a1e', leg: '#7a1e16', hand: '#c0392b', foot: '#2a1414', torso: '#2a1414' },
+  back(p, v) {
+    const k = v.sk, flap = wave(v, 0, 7, 0.1) + (v.grounded ? 0 : 8);
+    for (const s of [-1, 1]) { // bat wings
+      p.blob([k.neck.x - 2, k.neck.y + 2, k.neck.x - 18 + s * 6, k.neck.y - 16 - flap, k.neck.x - 40 + s * 12, k.neck.y - 6 - flap, k.neck.x - 30 + s * 8, k.neck.y + 6, k.neck.x - 22 + s * 4, k.neck.y + 16, k.neck.x - 8, k.neck.y + 14], '#1a0a0a');
+      p.line([k.neck.x - 8, k.neck.y + 2, k.neck.x - 34 + s * 8, k.neck.y - flap * 0.5], 1.2, '#5a1a1a');
+    }
+    const o = trail(v);
+    p.limb([{ x: k.hip.x - 4, y: k.hip.y + 6 }, { x: k.hip.x - 16 + o, y: k.hip.y + 20 }, { x: k.hip.x - 26 + o * 1.4, y: k.hip.y + 8 + wave(v, 2, 4, 0.14) }], 4, '#a02a1e');
+    p.poly([k.hip.x - 30 + o * 1.4, k.hip.y + 4, k.hip.x - 22 + o * 1.4, k.hip.y + 8, k.hip.x - 28 + o * 1.4, k.hip.y + 12], '#ff3a2a'); // tail spade
+  },
+  torso(p) {
+    p.blob([-9, 2, 9, 2, 11, -14, 10, -32, -10, -32, -11, -14], '#2a1414');
+    p.poly([-6, -26, 6, -26, 8, -10, 0, -4, -8, -10], '#5a1a1a');
+    p.dot(0, -18, 3, '#ff5a3a'); p.glow(0, -18, 12, '#ff3a2a', 0.5);
+    p.rrect(-10, -6, 20, 5, 1.5, '#ff3a2a');
+  },
+  head(p, v) {
+    const R = 11;
+    for (const s of [-1, 1]) p.poly([s * R * 0.5, -R * 0.7, s * R * 0.95, -R * 1.5, s * R * 0.35, -R * 0.95], '#1a0a0a'); // horns
+    p.circle(0, 0, R, '#c0392b');
+    p.dpoly([-R, 2, R * 0.2, 4, 0, R, -R * 0.6, R * 0.8], 'rgba(0,0,0,0.2)');
+    eyes(p, v, R * 0.4, R * 0.05, 2.2, { col: '#ffd23a', pupil: '#7a1a0a', gap: 6 });
+    p.line([-R * 0.3, R * 0.6, R * 0.5, R * 0.5], 1.4, '#1a0a0a'); // smirk
+    p.dot(R * 0.5, R * 0.55, 1, '#fff');
+  },
+  front(p, v) { const k = v.sk; for (const s of [k.sB, k.sF]) p.dot(s.x, s.y - 1, 3.4, '#ff3a2a'); if (v.atk) p.glow(k.hF.x, k.hF.y, 20, '#ff5a3a', 0.6); },
+};
+
+// ---------------------------------------------------------------- WATER (Nature Pack, DLC)
+export const water: RigDef = {
+  d: { torsoH: 28, torsoW: 18, headR: 10, uArm: 18, fArm: 17, armW: 8, thigh: 22, shin: 22, legW: 9, handR: 5, footL: 13 },
+  idle: { aF: [0.6, 1.7], aB: [-0.2, 1.1], lean: 0.05 },
+  pal: { skin: '#bfeaff', main: '#2a7ad0', sub: '#5ad0ff', accent: '#eaffff', dark: '#144a8a', glow: '#7ae0ff' },
+  armSwing: 0.35, foot: 'bare', hover: 3,
+  colors: { arm: '#3a8ad8', leg: '#2a7ad0', hand: '#bfeaff', foot: '#5ad0ff', torso: '#2a7ad0' },
+  back(p, v) {
+    const k = v.sk, o = trail(v);
+    for (let i = 0; i < 3; i++) p.limb([{ x: k.neck.x - 2, y: k.neck.y + 4 + i * 6 }, { x: k.neck.x - 14 + o + i * 2, y: k.neck.y + 10 + i * 8 + wave(v, i, 4, 0.16) }, { x: k.neck.x - 24 + o * 1.3, y: k.neck.y + 18 + i * 9 + wave(v, i + 2, 5, 0.16) }], 5 - i, i === 1 ? '#5ad0ff' : '#3a8ad8');
+  },
+  torso(p) {
+    p.blob([-8, 2, 8, 2, 10, -14, 9, -28, -9, -28, -10, -14], '#2a7ad0');
+    p.dpoly([-6, -24, 6, -24, 7, -8, 0, -3, -7, -8], 'rgba(234,255,255,0.4)');
+    p.circle(0, -16, 4, '#eaffff'); p.dot(0, -16, 2, '#5ad0ff');
+    p.glow(0, -16, 12, '#7ae0ff', 0.4);
+  },
+  head(p, v) {
+    const R = 10;
+    p.blob([-R, -1, -R * 0.8, -R * 1.2, R * 0.4, -R * 1.3, R, -R * 0.3, R * 0.3, -R * 0.5, -R * 0.3, -R * 0.3], '#5ad0ff'); // wave hair
+    p.circle(0, 0, R, '#bfeaff');
+    eyes(p, v, R * 0.4, R * 0.1, 2, { col: '#fff', pupil: '#144a8a', gap: 5.5 });
+    p.dot(-R * 0.5, -R * 0.6, 1.6, '#eaffff');
+  },
+  handFx(p, v) { if (v.atk) { const k = v.sk; p.glow(k.hF.x, k.hF.y, 22, '#7ae0ff', 0.6); p.dot(k.hF.x, k.hF.y + 6, 2, '#bfeaff'); } },
+};
+
+// ---------------------------------------------------------------- WIND (Nature Pack, DLC)
+export const wind: RigDef = {
+  d: { torsoH: 28, torsoW: 17, headR: 10, uArm: 18, fArm: 17, armW: 7, thigh: 23, shin: 23, legW: 8, handR: 4.5, footL: 12 },
+  idle: { aF: [0.6, 1.7], aB: [-0.2, 1.1], lean: 0.06 },
+  pal: { skin: '#eafff6', main: '#7ad0b0', sub: '#bffff0', accent: '#ffffff', dark: '#3a8a7a', glow: '#bffff0' },
+  armSwing: 0.4, foot: 'bare', hover: 6,
+  colors: { arm: '#9ae0c8', leg: '#7ad0b0', hand: '#eafff6', foot: '#bffff0', torso: '#7ad0b0' },
+  back(p, v) {
+    const k = v.sk, o = trail(v);
+    for (let i = 0; i < 4; i++) { const yy = k.neck.y + 2 + i * 7; p.limb([{ x: k.neck.x - 2, y: yy }, { x: k.neck.x - 16 + o + wave(v, i, 5, 0.2), y: yy + 3 }, { x: k.neck.x - 30 + o * 1.4 + wave(v, i + 1, 7, 0.2), y: yy - 2 }], 3.5 - i * 0.5, i % 2 ? '#bffff0' : '#9ae0c8'); }
+  },
+  torso(p) {
+    p.blob([-8, 2, 8, 2, 9, -14, 8, -28, -8, -28, -9, -14], '#7ad0b0');
+    p.dpoly([-5, -24, 5, -24, 6, -8, 0, -3, -6, -8], 'rgba(255,255,255,0.45)');
+    if (p.det) { p.c.save(); p.c.strokeStyle = '#eaffff'; p.c.lineWidth = 1.6; p.c.beginPath(); p.c.arc(0, -16, 5, 0.4, 5); p.c.stroke(); p.c.restore(); }
+  },
+  head(p, v) {
+    const R = 10;
+    p.blob([-R, -2, -R * 0.7, -R * 1.3, R * 0.5, -R * 1.2, R * 1.1, -R * 0.2, R * 0.3, -R * 0.5, -R * 0.3, -R * 0.4], '#bffff0'); // cloud hair
+    p.circle(0, 0, R, '#eafff6');
+    eyes(p, v, R * 0.4, R * 0.1, 2, { col: '#fff', pupil: '#3a8a7a', gap: 5.5 });
+  },
+  handFx(p, v) { if (v.atk) { const k = v.sk; p.glow(k.hF.x, k.hF.y, 22, '#bffff0', 0.55); if (p.det) { p.c.save(); p.c.strokeStyle = '#eaffff'; p.c.lineWidth = 1.4; p.c.beginPath(); p.c.arc(k.hF.x, k.hF.y, 9, v.t * 0.3, v.t * 0.3 + 4); p.c.stroke(); p.c.restore(); } } },
+};
+
+// ---------------------------------------------------------------- FIRE (Nature Pack, DLC)
+export const fire: RigDef = {
+  d: { torsoH: 28, torsoW: 18, headR: 10, uArm: 18, fArm: 17, armW: 8, thigh: 22, shin: 22, legW: 9, handR: 5, footL: 13 },
+  idle: { aF: [0.6, 1.7], aB: [-0.2, 1.1], lean: 0.05 },
+  pal: { skin: '#ffd8a0', main: '#ff6a1a', sub: '#ffd23a', accent: '#fff0a0', dark: '#a02a0a', glow: '#ff9a3a' },
+  armSwing: 0.35, foot: 'bare',
+  colors: { arm: '#ff7a2a', leg: '#ff6a1a', hand: '#ffd8a0', foot: '#ffd23a', torso: '#ff6a1a' },
+  back(p, v) {
+    const k = v.sk, o = trail(v);
+    for (let i = 0; i < 3; i++) p.blob([k.neck.x - 2, k.neck.y + 4 + i * 5, k.neck.x - 12 + o, k.neck.y + 2 + i * 7 - wave(v, i, 5, 0.24), k.neck.x - 22 + o * 1.3, k.neck.y + 12 + i * 8, k.neck.x - 8, k.neck.y + 14 + i * 5], i === 1 ? '#ffd23a' : '#ff6a1a');
+  },
+  torso(p) {
+    p.blob([-8, 2, 8, 2, 10, -14, 9, -28, -9, -28, -10, -14], '#ff6a1a');
+    p.poly([-5, -24, 5, -24, 7, -8, 0, -3, -7, -8], '#ffd23a');
+    p.circle(0, -16, 3.4, '#fff0a0'); p.glow(0, -16, 13, '#ff9a3a', 0.55);
+  },
+  head(p, v) {
+    const R = 10;
+    p.blob([-R, -1, -R * 0.7, -R * 1.4 - wave(v, 0, 2, 0.3), R * 0.3, -R * 1.5 - wave(v, 2, 2, 0.3), R, -R * 0.3, R * 0.3, -R * 0.5, -R * 0.3, -R * 0.3], '#ffd23a'); // flame hair
+    p.circle(0, 0, R, '#ffd8a0');
+    eyes(p, v, R * 0.4, R * 0.1, 2, { col: '#fff', pupil: '#a02a0a', gap: 5.5 });
+    p.glow(0, -R * 0.8, 14, '#ff9a3a', 0.4);
+  },
+  handFx(p, v) { if (v.atk) { const k = v.sk; p.glow(k.hF.x, k.hF.y, 24, '#ff9a3a', 0.65); p.dot(k.hF.x, k.hF.y, 3, '#fff0a0'); } },
+};
+
+// ---------------------------------------------------------------- ROCK (Nature Pack, DLC)
+export const rock: RigDef = {
+  d: { torsoH: 34, torsoW: 30, headR: 12, uArm: 20, fArm: 18, armW: 13, thigh: 18, shin: 18, legW: 14, handR: 8, footL: 18 },
+  idle: { aF: [0.5, 1.9], aB: [0.3, 2.1], lean: 0.04 },
+  pal: { skin: '#9a8a7a', main: '#7a6a5a', sub: '#a09080', accent: '#c0b0a0', dark: '#3a3028', glow: '#d0c0a0' },
+  armSwing: 0.15, foot: 'block',
+  colors: { arm: '#8a7a6a', leg: '#6a5a4a', hand: '#a09080', foot: '#4a4038', torso: '#7a6a5a' },
+  torso(p) {
+    p.blob([-13, 2, 13, 2, 16, -16, 13, -34, -13, -34, -16, -16], '#7a6a5a');
+    p.dpoly([-10, -30, -2, -28, -6, -16, -12, -18], 'rgba(255,255,255,0.18)');
+    p.dpoly([4, -32, 12, -26, 8, -18, 2, -22], 'rgba(0,0,0,0.2)');
+    p.line([-12, -12, 12, -12], 1.6, '#4a4038'); p.line([-4, -32, -2, -10], 1.4, '#4a4038');
+    p.dot(6, -20, 2.4, '#d0c0a0'); p.dot(-7, -8, 2, '#d0c0a0');
+  },
+  head(p, v) {
+    const R = 12;
+    p.blob([-R, -2, -R * 0.9, -R, -R * 0.2, -R * 1.15, R * 0.8, -R * 0.9, R, 0, R * 0.6, R * 0.8, -R * 0.5, R * 0.9], '#8a7a6a');
+    p.dpoly([-R * 0.7, -R * 0.6, 0, -R * 0.5, -R * 0.2, 0, -R * 0.8, -R * 0.1], 'rgba(255,255,255,0.16)');
+    eyes(p, v, R * 0.4, R * 0.05, 2.2, { col: '#fff3b0', pupil: '#5a4a3a', gap: 6 });
+    p.line([-R * 0.4, R * 0.55, R * 0.5, R * 0.5], 1.6, '#3a3028');
+  },
+  front(p, v) { const k = v.sk; for (const s of [k.sB, k.sF]) { p.circle(s.x, s.y - 1, 9, '#a09080'); p.dot(s.x - 2, s.y - 3, 2, '#c0b0a0'); } },
+};
+
+// ---------------------------------------------------------------- AGENT 47 (Hitman guest, ALL only)
+export const agent47: RigDef = {
+  d: { torsoH: 30, torsoW: 20, headR: 10.5, uArm: 19, fArm: 18, armW: 8, thigh: 23, shin: 23, legW: 9, handR: 5, footL: 15 },
+  prop: { len: 22, ang: 0, grip: 4 },
+  idle: { aF: [0.5, 1.6], aB: [-0.2, 0.9], lean: 0.03 },
+  pal: { skin: '#e8c8a8', main: '#1a1a22', sub: '#c0392b', accent: '#ffffff', dark: '#0a0a10', glow: '#ff4a5a' },
+  armSwing: 0.25, foot: 'shoe',
+  colors: { arm: '#1a1a22', leg: '#14141a', hand: '#e8c8a8', foot: '#0a0a10', torso: '#1a1a22' },
+  torso(p) {
+    p.blob([-9, 2, 9, 2, 11, -14, 10, -30, -10, -30, -11, -14], '#1a1a22'); // suit jacket
+    p.poly([-4, -28, 4, -28, 5, -8, 0, -4, -5, -8], '#f2f2ee'); // white shirt
+    p.poly([-1.6, -26, 1.6, -26, 2.4, -10, 0, -6, -2.4, -10], '#c0392b'); // red tie
+    p.line([-9, -28, -4, -10], 1.4, '#0a0a10'); p.line([9, -28, 4, -10], 1.4, '#0a0a10'); // lapels
+    p.dot(0, -14, 1, '#0a0a10');
+  },
+  head(p, v) {
+    const R = 10.5;
+    p.circle(0, 0, R, '#e8c8a8'); // bald
+    p.dpoly([-R * 0.9, -R * 0.7, R * 0.5, -R * 0.8, R * 0.7, -R * 0.3, -R * 0.6, -R * 0.2], 'rgba(255,255,255,0.18)');
+    if (p.det) for (let i = 0; i < 5; i++) p.line([-R * 0.7 + i * 1.6, -R * 0.55, -R * 0.7 + i * 1.6, -R * 0.2], 0.7, '#2a2a30'); // barcode
+    eyes(p, v, R * 0.42, R * 0.08, 1.9, { col: '#fff', pupil: '#3a4a5a', gap: 5.5 });
+    p.line([-R * 0.3, R * 0.6, R * 0.45, R * 0.6], 1.2, '#9a7a6a');
+  },
+  weapon(p, v) {
+    const k = v.sk;
+    along(p, k.propTip, k.propAng, () => {
+      p.rrect(-3, -2, 16, 5, 1, '#3a3a44'); p.rrect(11, -1, 5, 3, 0.5, '#6a6a74'); // silver pistol
+      p.rrect(-2, 2, 5, 8, 1, '#2a2a30');
+      if (v.atk) { p.glow(16, 0, 12, '#ffd23a', 0.7); p.dot(17, 0, 2, '#fff0a0'); }
+    });
+  },
+};
+
+// ---------------------------------------------------------------- ANGEL (redeemed Devil, hidden)
+export const angel: RigDef = {
+  d: { torsoH: 30, torsoW: 20, headR: 11, uArm: 19, fArm: 18, armW: 8, thigh: 23, shin: 23, legW: 9, handR: 5, footL: 14 },
+  idle: { aF: [0.5, 1.6], aB: [-0.3, 1.2], lean: 0.03 },
+  pal: { skin: '#f8ecd8', main: '#ffffff', sub: '#9fdcff', accent: '#fff3b0', dark: '#b0c0d0', glow: '#cfeaff' },
+  armSwing: 0.25, foot: 'bare', hover: 8,
+  colors: { arm: '#ffffff', leg: '#f0f4fa', hand: '#f8ecd8', foot: '#9fdcff', torso: '#ffffff' },
+  back(p, v) {
+    const k = v.sk, flap = wave(v, 0, 6, 0.12) + (v.grounded ? 0 : 8);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const sp = i * 7, fl = flap + i * 3;
+      p.blob([k.neck.x - 2, k.neck.y + 2, k.neck.x - 16 + s * sp * 0.4, k.neck.y - 14 - fl + i * 8, k.neck.x - 40 + s * sp, k.neck.y - 4 - fl + i * 10, k.neck.x - 30 + s * sp * 0.6, k.neck.y + 18, k.neck.x - 8, k.neck.y + 16], i === 1 ? '#ffffff' : '#cfeaff');
+    }
+    p.glow(k.neck.x - 10, k.neck.y, 44, '#cfeaff', 0.35);
+  },
+  torso(p) {
+    p.blob([-8, 2, 8, 2, 10, -14, 9, -30, -9, -30, -10, -14], '#ffffff');
+    p.rrect(-10, -30, 20, 4, 1.5, '#9fdcff'); p.rrect(-9, -6, 18, 5, 1.5, '#9fdcff');
+    p.poly([-3, -26, 3, -26, 4, -10, 0, -6, -4, -10], '#cfeaff'); p.dot(0, -18, 2.2, '#fff');
+  },
+  head(p, v) {
+    const R = 11;
+    p.circle(0, 0, R, '#f8ecd8');
+    p.blob([-R, -2, -R * 0.8, -R, R * 0.5, -R * 1.1, R, -R * 0.3, R * 0.3, -R * 0.5, -R * 0.3, -R * 0.3], '#fff3b0');
+    eyes(p, v, R * 0.36, R * 0.1, 2, { col: '#fff', pupil: '#3a7ab0', gap: 6 });
+    if (p.det) { p.c.save(); p.c.strokeStyle = '#fff3b0'; p.c.lineWidth = 3; p.c.beginPath(); p.c.ellipse(0, -R - 9, R * 1.05, R * 0.34, 0, 0, TAU); p.c.stroke(); p.c.restore(); }
+    p.glow(0, -R - 9, 22, '#fff3b0', 0.7);
+  },
+  front(p, v) { const k = v.sk; for (const s of [k.sB, k.sF]) p.dot(s.x, s.y - 1, 3.4, '#9fdcff'); if (v.atk || v.buff) p.glow(k.hF.x, k.hF.y, 18, '#cfeaff', 0.6); },
+};
+
+export const RIGS = { brannoc, zephyra, orin, gorrum, thistle, jinx, sol, dynamo, morrow, cinder, frost, vex, piper, talon, talos, seraph, skar, runa, nerida, kairo, boone, vargr, pix, shiro, god, norrido, devil, water, wind, fire, rock, agent47, angel };
 export { shade };

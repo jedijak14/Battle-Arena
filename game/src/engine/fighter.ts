@@ -22,6 +22,10 @@ export class Fighter {
   // God's Smash morph: char swaps to a random fighter for a while; baseChar remembers the
   // true form so the one-shot passive and the revert survive the transformation.
   baseChar: CharDef | null = null; morphT = 0;
+  // Mind control: Norrido possesses a foe (possessedBy = controller idx, routes their input);
+  // Devil's Black Fog dooms a foe to walk off the stage (doomT). Both black out the eyes.
+  possessedBy = -1; possessT = 0; doomT = 0; doomBy = -1; redeemT = 0;
+  boulderT = 0; // Rock's Boulder Form: renders as a huge rolling boulder while > 0
   x = 0; y = 0; vx = 0; vy = 0; facing: 1 | -1 = 1; grounded = false;
   ground: { solid?: Solid; plat?: Plat } | null = null;
   percent = 0; stocks = 3; kos = 0; falls = 0; dmgDealt = 0; alive = true; respT = 0;
@@ -60,6 +64,8 @@ export class Fighter {
   get onGround() { return this.grounded; }
   /** True for God even while morphed into another fighter — the almighty always one-shots. */
   get isGod() { return (this.baseChar ?? this.char).id === 'god'; }
+  /** The 3-button kit of the true form (persists through God's morph). */
+  get kit3() { return (this.baseChar ?? this.char).kit3; }
 
   /** God's Smash: become a random fighter for a while, then revert to the divine form. */
   morphTo(g: Game, char: CharDef) {
@@ -79,10 +85,14 @@ export class Fighter {
     this.holding = this.heldBy = null; this.ledge = null; this.hitstop = 0; this.shield = 100; this.invuln = 0; this.trail = []; this.surge = 0;
     this.speedT = this.starT = 0; this.lastHitBy = -1; this.lastHitT = 0; this.comboHits = this.comboDmg = this.comboT = 0;
     if (this.baseChar) { this.char = this.baseChar; this.baseChar = null; } this.morphT = 0;
+    this.possessedBy = -1; this.possessT = 0; this.doomT = 0; this.doomBy = -1; this.redeemT = 0; this.boulderT = 0;
   }
 
   // ------------------------------------------------------------------ input
   private readInput(c: Controls) {
+    // 3-button fighters (Norrido / God / Devil) only Jump, Attack and their signature
+    // button: strip shield / grab / smash / c-stick so they truly have three controls.
+    if (this.kit3) c = { ...c, shield: false, grab: false, smash: false, cx: 0, cy: 0 };
     const p = this.ctl; this.prevX2 = p.x; this.prevY2 = p.y; this.prev = p; this.ctl = c;
     const edge = (now: boolean, was: boolean, k: keyof Fighter['buf']) => { if (now && !was) this.buf[k] = 0; else this.buf[k] = Math.min(99, this.buf[k] + 1); };
     edge(c.attack || c.smash, p.attack || p.smash, 'attack');
@@ -119,9 +129,15 @@ export class Fighter {
     if (!this.alive) { this.respT--; return; }
     this.timers(g);
     this.sf++;
+    const actionable = ['idle', 'walk', 'run', 'crouch', 'air', 'shield', 'land'].includes(this.state);
+    // 3-button signature: the Special button runs Control / Morph / Dark Burst directly,
+    // so it works even while God is morphed into another fighter.
+    if (this.kit3 && this.want('special') && actionable) {
+      this.eat('special'); this.kit3.act(this, g);
+    }
     // Skyforge Surge: Shield + Special with a full meter unleashes a super (any actionable state)
-    if (this.surge >= 100 && this.ctl.shield && this.want('special') && this.char.moves.surge
-      && ['idle', 'walk', 'run', 'crouch', 'air', 'shield', 'land'].includes(this.state)) {
+    else if (!this.kit3 && this.surge >= 100 && this.ctl.shield && this.want('special') && this.char.moves.surge
+      && actionable) {
       this.eat('special'); this.surge = 0; this.startMove('surge', g);
     }
     switch (this.state) {
@@ -168,6 +184,10 @@ export class Fighter {
       }
     }
     if (this.hideT > 0) this.hideT--;
+    if (this.possessT > 0) { this.possessT--; if (this.possessT === 0) this.possessedBy = -1; }
+    if (this.doomT > 0) this.doomT--;
+    if (this.boulderT > 0) this.boulderT--;
+    if (this.redeemT > 0) { this.redeemT--; if (this.redeemT === 0) g.redeemDevil(this); }
     if (this.ledgeCd > 0) this.ledgeCd--;
     if (this.parryT > 0) this.parryT--;
     if (this.parryCd > 0) this.parryCd--;
@@ -236,7 +256,7 @@ export class Fighter {
 
   private pickAttack(g: Game): string | null {
     const c = this.ctl, grounded = this.grounded;
-    const cs = this.buf.cs <= BUF;
+    const cs = this.buf.cs <= BUF && !this.kit3;
     const fl = this.fl;
     if (cs) {
       this.eat('cs'); this.eat('attack');
@@ -250,7 +270,7 @@ export class Fighter {
       this.eat('attack');
       if (grounded) {
         const flick = !c.digital && (fl.l < 5 || fl.r < 5 || fl.u < 5 || fl.d < 5);
-        const smash = c.smash || flick;
+        const smash = !this.kit3 && (c.smash || flick); // 3-button fighters never smash
         const up = c.y < -0.55, down = c.y > 0.55, side = Math.abs(c.x) > 0.3;
         if (this.state === 'run' && this.sf > 8 && !smash) return 'dashAtk';
         if (smash) {
@@ -268,6 +288,7 @@ export class Fighter {
     }
     if (this.want('special')) {
       this.eat('special');
+      if (this.kit3) return null; // signature already handled in update()
       const up = c.y < -0.55, down = c.y > 0.55, side = Math.abs(c.x) > 0.45;
       if (up) { if (!grounded && this.upUsed) return null; return 'uspec'; }
       if (down) return 'dspec';
@@ -829,6 +850,7 @@ export class Fighter {
       blink: this.blinkT < 6, gauge: this.gauge, charge: this.charge > 0 ? Math.min(1, this.charge / 50) : 0,
       buff: this.buffT > 0 || this.armorT > 0, sway: this.vx * this.facing, speed: Math.abs(this.vx), flash: this.flash,
       counter: this.isCountering(),
+      controlled: this.possessedBy >= 0 || this.doomT > 0,
     };
   }
 }
